@@ -78,9 +78,16 @@ def main() -> None:
         dst = WORK / "answers_v2"
         dst.mkdir(parents=True, exist_ok=True)
         (dst / f"volume{args.volume}_answers.txt").write_text(new_text, encoding="utf-8")
-        with (WORK / "changelog.jsonl").open("a", encoding="utf-8") as fh:
+        log_path = WORK / f"changelog_vol{args.volume}.jsonl"
+        with log_path.open("w", encoding="utf-8") as fh:
             for item in log:
                 fh.write(json.dumps(item, ensure_ascii=False) + "\n")
+        # rebuild the combined changelog from per-volume files (no duplicates)
+        combined = []
+        for f in sorted(WORK.glob("changelog_vol*.jsonl"),
+                        key=lambda p: int(re.search(r"vol(\d+)", p.name).group(1))):
+            combined.extend(f.read_text(encoding="utf-8").splitlines())
+        (WORK / "changelog.jsonl").write_text("\n".join(combined) + "\n", encoding="utf-8")
 
     changes = [x for x in log if x["source"] != "form_only"]
     forms = [x for x in log if x["source"] == "form_only"]

@@ -88,13 +88,25 @@ def main() -> None:
     patch_path = Path(__file__).resolve().parent / "overrides" / f"registry_vol{args.volume}.json"
     if patch_path.exists():
         patch = json.loads(patch_path.read_text(encoding="utf-8"))
+        for e in patch.get("add_entities") or []:
+            can = e["canonical"]
+            chars.append({
+                "id": f"X{len(chars)+1:02d}", "canonical": can,
+                "unique_aliases": [x for x in e.get("labels", []) if x != can],
+                "generic_refs": [], "kind": e.get("kind", "person"),
+                "generic": bool(e.get("generic")), "labels": e.get("labels", [can]),
+                "first_line": e.get("first_line", 0), "evidence_line": e.get("evidence_line", 0),
+                "count": novel.count(can), "note": e.get("note", ""),
+                "source_entities": e.get("labels", [can]),
+            })
+            label_map[can] = can
         label_map.update(patch.get("label_map") or {})
         forced_generic = set(patch.get("generic") or [])
         for c in chars:
             if c["canonical"] in forced_generic:
                 c["generic"] = True
-        print(f"  registry patch: +{len(patch.get('label_map') or {})} map, "
-              f"{len(forced_generic)} forced generic")
+        print(f"  registry patch: +{len(patch.get('add_entities') or [])} entities, "
+              f"+{len(patch.get('label_map') or {})} map, {len(forced_generic)} forced generic")
     unknown = [l for l in all_labels if l not in SPECIAL
                and not any(l in c["labels"] for c in chars)]
 
