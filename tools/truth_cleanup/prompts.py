@@ -167,9 +167,11 @@ LABEL_GROUP_RULES = """下面是同一卷小说里出现过的全部说话人标
 {"groups":[{"canonical":"","labels":[],"kind":"person","note":""}]}"""
 
 
-def label_group_messages(block: str, labels: list[str]) -> list[dict]:
+def label_group_messages(block: str, labels: list[str], preferred: list[str] | None = None) -> list[dict]:
     user = (
         LABEL_GROUP_RULES
+        + ("\n\n【跨卷沿用】以下规范称呼已在前卷确定；若本卷确有同一人物，必须沿用，不得另起名字：\n"
+           + "、".join(preferred) if preferred else "")
         + "\n\n【必须覆盖的标签】\n" + "、".join(labels)
         + "\n\n【标签与样例】\n" + block
     )

@@ -54,13 +54,15 @@ def main() -> None:
     lines = read_lines(vdir / "novel.txt")
     recs = build_records(args.volume)
     inv = inventory(recs, lines)
+    preferred_path = WORK / "global_canon.json"
+    preferred = json.loads(preferred_path.read_text(encoding="utf-8")) if preferred_path.exists() else []
     block = "\n\n".join(
         f"标签：{it['label']}（出现{it['count']}次，行{it['first_line']}–{it['last_line']}）\n"
         + "\n".join(it["samples"])
         for it in inv
     )
 
-    messages = prompts.label_group_messages(block, [it["label"] for it in inv])
+    messages = prompts.label_group_messages(block, [it["label"] for it in inv], preferred)
     text, usage = chat(args.model, messages, max_tokens=16000, temperature=0.0,
                        timeout=600, tag=f"vol{args.volume}-labelmap")
     data = extract_json(text)
