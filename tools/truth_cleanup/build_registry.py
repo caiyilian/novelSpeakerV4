@@ -84,6 +84,17 @@ def main() -> None:
         for p in json.loads(r)["v1"].split("|"):
             if p.strip():
                 all_labels.add(p.strip())
+
+    patch_path = Path(__file__).resolve().parent / "overrides" / f"registry_vol{args.volume}.json"
+    if patch_path.exists():
+        patch = json.loads(patch_path.read_text(encoding="utf-8"))
+        label_map.update(patch.get("label_map") or {})
+        forced_generic = set(patch.get("generic") or [])
+        for c in chars:
+            if c["canonical"] in forced_generic:
+                c["generic"] = True
+        print(f"  registry patch: +{len(patch.get('label_map') or {})} map, "
+              f"{len(forced_generic)} forced generic")
     unknown = [l for l in all_labels if l not in SPECIAL
                and not any(l in c["labels"] for c in chars)]
 
