@@ -28,6 +28,9 @@ tmp/
 
 # Experiment outputs (results are date-archived, not committed)
 annotator/results/
+
+# Ground-truth cleanup run outputs (date-archived under backup/, not committed)
+work/
 annotator/*.ckpt.json
 annotator/__pycache__/
 
