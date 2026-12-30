@@ -1,0 +1,58 @@
+{
+  "volume": 4,
+  "line_range": [
+    669,
+    784
+  ],
+  "targets": [
+    236,
+    238,
+    240,
+    242,
+    244,
+    248,
+    250,
+    253,
+    254,
+    258,
+    259,
+    262,
+    266,
+    269,
+    270,
+    271,
+    273,
+    276,
+    278,
+    280,
+    281,
+    282,
+    284,
+    285,
+    286,
+    287,
+    288,
+    289,
+    291,
+    293,
+    295,
+    296,
+    298,
+    299
+  ],
+  "n_targets": 34,
+  "elapsed_s": 63.34399999980815,
+  "finish_reason": "length",
+  "usage": {
+    "prompt_tokens": 5696,
+    "completion_tokens": 8192,
+    "total_tokens": 13888,
+    "completion_tokens_details": {
+      "reasoning_tokens": 8192
+    },
+    "prompt_tokens_details": {
+      "cached_tokens": 0
+    }
+  },
+  "predictions": {}
+}

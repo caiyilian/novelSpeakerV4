@@ -64,6 +64,13 @@ def main() -> None:
     out = Path(args.out)
     out.mkdir(parents=True, exist_ok=True)
 
+    def equiv_for(volume: int) -> dict:
+        p = Path(__file__).resolve().parent / "overrides" / f"equiv_vol{volume}.json"
+        if not p.exists():
+            return {}
+        d = json.loads(p.read_text(encoding="utf-8"))
+        return {k: v for k, v in d.items() if not k.startswith("_")}
+
     scores, details = [], {}
     for name, suffix in SCHEMES.items():
         row = {"scheme": name}
@@ -76,6 +83,7 @@ def main() -> None:
                 continue
             pred = read_pred(raw)
             gold = read_v2(v)
+            equiv = equiv_for(v)
             reg = json.loads((WORK / f"vol{v}" / "registry.json").read_text(encoding="utf-8"))
             n = min(len(gold), max(pred) if pred else 0)
             strict = attr = 0
@@ -89,6 +97,8 @@ def main() -> None:
                 if p == g:
                     strict += 1
                 elif canon(p, reg) == canon(g, reg):
+                    attr += 1
+                elif canon(g, reg) in equiv.get(p, []):
                     attr += 1
                 else:
                     wrong.append({"d": d, "pred": p, "gold": g})

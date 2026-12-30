@@ -1,0 +1,62 @@
+{
+  "report": "E:\\projects\\novelSpeakerV4\\docs\\discussion\\2026-09-23_16-46_八方案复核与场景角色试验.md",
+  "count": 7,
+  "results": [
+    {
+      "url": "https://github.com/OpenHands/software-agent-sdk/blob/856d99d48e4b11c70c5f1cab21e7830570dbc324/openhands-sdk/openhands/sdk/context/condenser/llm_summarizing_condenser.py#L249-L305",
+      "ok": true,
+      "status": 200,
+      "route": "proxy7890",
+      "final_url": "https://github.com/OpenHands/software-agent-sdk/blob/856d99d48e4b11c70c5f1cab21e7830570dbc324/openhands-sdk/openhands/sdk/context/condenser/llm_summarizing_condenser.py#L249-L305",
+      "sample_bytes": 2048
+    },
+    {
+      "url": "https://github.com/anomalyco/opencode/blob/17b76788754736b118fa6779a02936286f66aa61/packages/core/src/session/compaction.ts#L140-L173",
+      "ok": true,
+      "status": 200,
+      "route": "proxy7890",
+      "final_url": "https://github.com/anomalyco/opencode/blob/17b76788754736b118fa6779a02936286f66aa61/packages/core/src/session/compaction.ts#L140-L173",
+      "sample_bytes": 2048
+    },
+    {
+      "url": "https://github.com/deepseek-ai/deepseek-harness/blob/ddefc45fbc7f8e46dd73185e68295696d1297887/packages/compaction/compaction-basic/src/region.ts#L220-L276",
+      "ok": true,
+      "status": 200,
+      "route": "proxy7890",
+      "final_url": "https://github.com/deepseek-ai/deepseek-harness/blob/ddefc45fbc7f8e46dd73185e68295696d1297887/packages/compaction/compaction-basic/src/region.ts#L220-L276",
+      "sample_bytes": 2048
+    },
+    {
+      "url": "https://github.com/earendil-works/pi/blob/890f920884f6d21fc7617d236ef9e1cc5d7a0ef8/packages/coding-agent/src/core/compaction/compaction.ts#L418-L450",
+      "ok": true,
+      "status": 200,
+      "route": "proxy7890",
+      "final_url": "https://github.com/earendil-works/pi/blob/890f920884f6d21fc7617d236ef9e1cc5d7a0ef8/packages/coding-agent/src/core/compaction/compaction.ts#L418-L450",
+      "sample_bytes": 2048
+    },
+    {
+      "url": "https://github.com/langchain-ai/deepagents/blob/a764619aa8c850bc75e2e916cf53a587637d8c81/libs/deepagents/deepagents/middleware/subagents.py#L581-L655",
+      "ok": true,
+      "status": 200,
+      "route": "proxy7890",
+      "final_url": "https://github.com/langchain-ai/deepagents/blob/a764619aa8c850bc75e2e916cf53a587637d8c81/libs/deepagents/deepagents/middleware/subagents.py#L581-L655",
+      "sample_bytes": 2048
+    },
+    {
+      "url": "https://github.com/langchain-ai/langgraph/blob/ed384f3a124660db6dccd6c53eaad48e1457e0b5/libs/checkpoint-sqlite/langgraph/checkpoint/sqlite/__init__.py#L387-L435",
+      "ok": true,
+      "status": 200,
+      "route": "proxy7890",
+      "final_url": "https://github.com/langchain-ai/langgraph/blob/ed384f3a124660db6dccd6c53eaad48e1457e0b5/libs/checkpoint-sqlite/langgraph/checkpoint/sqlite/__init__.py#L387-L435",
+      "sample_bytes": 2048
+    },
+    {
+      "url": "https://github.com/letta-ai/letta-code/blob/fb34d2023b6eca8c816134b3dab55b1bf317f52d/src/backend/local/local-backend.ts#L869-L915",
+      "ok": true,
+      "status": 200,
+      "route": "proxy7890",
+      "final_url": "https://github.com/letta-ai/letta-code/blob/fb34d2023b6eca8c816134b3dab55b1bf317f52d/src/backend/local/local-backend.ts#L869-L915",
+      "sample_bytes": 2048
+    }
+  ]
+}

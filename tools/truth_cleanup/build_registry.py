@@ -101,12 +101,21 @@ def main() -> None:
             })
             label_map[can] = can
         label_map.update(patch.get("label_map") or {})
-        forced_generic = set(patch.get("generic") or [])
+        for old, new in (patch.get("rename") or {}).items():
+            for c in chars:
+                if c["canonical"] == old:
+                    c["unique_aliases"] = sorted(set(c["unique_aliases"]) | {old})
+                    c["labels"] = sorted(set(c["labels"]) | {old})
+                    c["canonical"] = new
+            label_map = {k: (new if v == old else v) for k, v in label_map.items()}
+            label_map[old] = new
         for c in chars:
-            if c["canonical"] in forced_generic:
+            if c["canonical"] in (patch.get("generic") or []):
                 c["generic"] = True
         print(f"  registry patch: +{len(patch.get('add_entities') or [])} entities, "
-              f"+{len(patch.get('label_map') or {})} map, {len(forced_generic)} forced generic")
+              f"+{len(patch.get('label_map') or {})} map, "
+              f"{len(patch.get('rename') or {})} rename, "
+              f"{len(patch.get('generic') or [])} forced generic")
     unknown = [l for l in all_labels if l not in SPECIAL
                and not any(l in c["labels"] for c in chars)]
 

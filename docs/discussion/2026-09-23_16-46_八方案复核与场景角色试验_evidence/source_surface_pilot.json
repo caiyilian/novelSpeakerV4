@@ -1,0 +1,574 @@
+{
+  "before": {
+    "1": 1300,
+    "2": 1317,
+    "3": 1178,
+    "4": 1454,
+    "5": 1371
+  },
+  "after": {
+    "1": 1300,
+    "2": 1347,
+    "3": 1178,
+    "4": 1454,
+    "5": 1399
+  },
+  "traces": {
+    "1": {
+      "n_changed": 0,
+      "gains": 0,
+      "harms": 0,
+      "changes": []
+    },
+    "2": {
+      "n_changed": 30,
+      "gains": 30,
+      "harms": 0,
+      "changes": [
+        {
+          "id": 762,
+          "line": 1961,
+          "from": "叶克伯",
+          "to": "叶克柏",
+          "source_counts": {
+            "叶克伯": 0,
+            "叶克柏": 30
+          }
+        },
+        {
+          "id": 763,
+          "line": 1963,
+          "from": "叶克伯",
+          "to": "叶克柏",
+          "source_counts": {
+            "叶克伯": 0,
+            "叶克柏": 30
+          }
+        },
+        {
+          "id": 765,
+          "line": 1969,
+          "from": "叶克伯",
+          "to": "叶克柏",
+          "source_counts": {
+            "叶克伯": 0,
+            "叶克柏": 31
+          }
+        },
+        {
+          "id": 766,
+          "line": 1972,
+          "from": "叶克伯",
+          "to": "叶克柏",
+          "source_counts": {
+            "叶克伯": 0,
+            "叶克柏": 32
+          }
+        },
+        {
+          "id": 768,
+          "line": 1974,
+          "from": "叶克伯",
+          "to": "叶克柏",
+          "source_counts": {
+            "叶克伯": 0,
+            "叶克柏": 33
+          }
+        },
+        {
+          "id": 770,
+          "line": 1977,
+          "from": "叶克伯",
+          "to": "叶克柏",
+          "source_counts": {
+            "叶克伯": 0,
+            "叶克柏": 35
+          }
+        },
+        {
+          "id": 771,
+          "line": 1980,
+          "from": "叶克伯",
+          "to": "叶克柏",
+          "source_counts": {
+            "叶克伯": 0,
+            "叶克柏": 36
+          }
+        },
+        {
+          "id": 772,
+          "line": 1985,
+          "from": "叶克伯",
+          "to": "叶克柏",
+          "source_counts": {
+            "叶克伯": 0,
+            "叶克柏": 36
+          }
+        },
+        {
+          "id": 773,
+          "line": 1989,
+          "from": "叶克伯",
+          "to": "叶克柏",
+          "source_counts": {
+            "叶克伯": 0,
+            "叶克柏": 38
+          }
+        },
+        {
+          "id": 775,
+          "line": 1993,
+          "from": "叶克伯",
+          "to": "叶克柏",
+          "source_counts": {
+            "叶克伯": 0,
+            "叶克柏": 38
+          }
+        },
+        {
+          "id": 778,
+          "line": 2002,
+          "from": "叶克伯",
+          "to": "叶克柏",
+          "source_counts": {
+            "叶克伯": 0,
+            "叶克柏": 38
+          }
+        },
+        {
+          "id": 780,
+          "line": 2004,
+          "from": "叶克伯",
+          "to": "叶克柏",
+          "source_counts": {
+            "叶克伯": 0,
+            "叶克柏": 38
+          }
+        },
+        {
+          "id": 783,
+          "line": 2009,
+          "from": "叶克伯",
+          "to": "叶克柏",
+          "source_counts": {
+            "叶克伯": 0,
+            "叶克柏": 38
+          }
+        },
+        {
+          "id": 784,
+          "line": 2011,
+          "from": "叶克伯",
+          "to": "叶克柏",
+          "source_counts": {
+            "叶克伯": 0,
+            "叶克柏": 38
+          }
+        },
+        {
+          "id": 785,
+          "line": 2013,
+          "from": "叶克伯",
+          "to": "叶克柏",
+          "source_counts": {
+            "叶克伯": 0,
+            "叶克柏": 38
+          }
+        },
+        {
+          "id": 786,
+          "line": 2015,
+          "from": "叶克伯",
+          "to": "叶克柏",
+          "source_counts": {
+            "叶克伯": 0,
+            "叶克柏": 38
+          }
+        },
+        {
+          "id": 789,
+          "line": 2018,
+          "from": "叶克伯",
+          "to": "叶克柏",
+          "source_counts": {
+            "叶克伯": 0,
+            "叶克柏": 38
+          }
+        },
+        {
+          "id": 790,
+          "line": 2020,
+          "from": "叶克伯",
+          "to": "叶克柏",
+          "source_counts": {
+            "叶克伯": 0,
+            "叶克柏": 38
+          }
+        },
+        {
+          "id": 792,
+          "line": 2026,
+          "from": "叶克伯",
+          "to": "叶克柏",
+          "source_counts": {
+            "叶克伯": 0,
+            "叶克柏": 36
+          }
+        },
+        {
+          "id": 794,
+          "line": 2029,
+          "from": "叶克伯",
+          "to": "叶克柏",
+          "source_counts": {
+            "叶克伯": 0,
+            "叶克柏": 36
+          }
+        },
+        {
+          "id": 796,
+          "line": 2032,
+          "from": "叶克伯",
+          "to": "叶克柏",
+          "source_counts": {
+            "叶克伯": 0,
+            "叶克柏": 36
+          }
+        },
+        {
+          "id": 798,
+          "line": 2035,
+          "from": "叶克伯",
+          "to": "叶克柏",
+          "source_counts": {
+            "叶克伯": 0,
+            "叶克柏": 36
+          }
+        },
+        {
+          "id": 799,
+          "line": 2037,
+          "from": "叶克伯",
+          "to": "叶克柏",
+          "source_counts": {
+            "叶克伯": 0,
+            "叶克柏": 36
+          }
+        },
+        {
+          "id": 800,
+          "line": 2039,
+          "from": "叶克伯",
+          "to": "叶克柏",
+          "source_counts": {
+            "叶克伯": 0,
+            "叶克柏": 36
+          }
+        },
+        {
+          "id": 802,
+          "line": 2044,
+          "from": "叶克伯",
+          "to": "叶克柏",
+          "source_counts": {
+            "叶克伯": 0,
+            "叶克柏": 36
+          }
+        },
+        {
+          "id": 804,
+          "line": 2047,
+          "from": "叶克伯",
+          "to": "叶克柏",
+          "source_counts": {
+            "叶克伯": 0,
+            "叶克柏": 36
+          }
+        },
+        {
+          "id": 806,
+          "line": 2054,
+          "from": "叶克伯",
+          "to": "叶克柏",
+          "source_counts": {
+            "叶克伯": 0,
+            "叶克柏": 35
+          }
+        },
+        {
+          "id": 808,
+          "line": 2057,
+          "from": "叶克伯",
+          "to": "叶克柏",
+          "source_counts": {
+            "叶克伯": 0,
+            "叶克柏": 32
+          }
+        },
+        {
+          "id": 810,
+          "line": 2061,
+          "from": "叶克伯",
+          "to": "叶克柏",
+          "source_counts": {
+            "叶克伯": 0,
+            "叶克柏": 31
+          }
+        },
+        {
+          "id": 811,
+          "line": 2063,
+          "from": "叶克伯",
+          "to": "叶克柏",
+          "source_counts": {
+            "叶克伯": 0,
+            "叶克柏": 30
+          }
+        }
+      ]
+    },
+    "3": {
+      "n_changed": 0,
+      "gains": 0,
+      "harms": 0,
+      "changes": []
+    },
+    "4": {
+      "n_changed": 0,
+      "gains": 0,
+      "harms": 0,
+      "changes": []
+    },
+    "5": {
+      "n_changed": 32,
+      "gains": 30,
+      "harms": 2,
+      "changes": [
+        {
+          "id": 239,
+          "line": 708,
+          "from": "酒吧女孩",
+          "to": "女服务生",
+          "local_first_surface": "女服务生"
+        },
+        {
+          "id": 241,
+          "line": 712,
+          "from": "酒吧女孩",
+          "to": "女服务生",
+          "local_first_surface": "女服务生"
+        },
+        {
+          "id": 243,
+          "line": 716,
+          "from": "酒吧女孩",
+          "to": "女服务生",
+          "local_first_surface": "女服务生"
+        },
+        {
+          "id": 244,
+          "line": 719,
+          "from": "酒吧女孩",
+          "to": "女服务生",
+          "local_first_surface": "女服务生"
+        },
+        {
+          "id": 247,
+          "line": 724,
+          "from": "酒吧女孩",
+          "to": "女服务生",
+          "local_first_surface": "女服务生"
+        },
+        {
+          "id": 248,
+          "line": 727,
+          "from": "酒吧女孩",
+          "to": "女服务生",
+          "local_first_surface": "女服务生"
+        },
+        {
+          "id": 250,
+          "line": 730,
+          "from": "酒吧女孩",
+          "to": "女服务生",
+          "local_first_surface": "女服务生"
+        },
+        {
+          "id": 252,
+          "line": 734,
+          "from": "酒吧女孩",
+          "to": "女服务生",
+          "local_first_surface": "女服务生"
+        },
+        {
+          "id": 253,
+          "line": 739,
+          "from": "酒吧女孩",
+          "to": "女服务生",
+          "local_first_surface": "女服务生"
+        },
+        {
+          "id": 254,
+          "line": 742,
+          "from": "酒吧女孩",
+          "to": "女服务生",
+          "local_first_surface": "女服务生"
+        },
+        {
+          "id": 256,
+          "line": 747,
+          "from": "酒吧女孩",
+          "to": "女服务生",
+          "local_first_surface": "女服务生"
+        },
+        {
+          "id": 258,
+          "line": 750,
+          "from": "酒吧女孩",
+          "to": "女服务生",
+          "local_first_surface": "女服务生"
+        },
+        {
+          "id": 260,
+          "line": 752,
+          "from": "酒吧女孩",
+          "to": "女服务生",
+          "local_first_surface": "女服务生"
+        },
+        {
+          "id": 262,
+          "line": 755,
+          "from": "酒吧女孩",
+          "to": "女服务生",
+          "local_first_surface": "女服务生"
+        },
+        {
+          "id": 263,
+          "line": 758,
+          "from": "酒吧女孩",
+          "to": "女服务生",
+          "local_first_surface": "女服务生"
+        },
+        {
+          "id": 265,
+          "line": 762,
+          "from": "酒吧女孩",
+          "to": "女服务生",
+          "local_first_surface": "女服务生"
+        },
+        {
+          "id": 267,
+          "line": 764,
+          "from": "酒吧女孩",
+          "to": "女服务生",
+          "local_first_surface": "女服务生"
+        },
+        {
+          "id": 269,
+          "line": 773,
+          "from": "酒吧女孩",
+          "to": "女服务生",
+          "local_first_surface": "女服务生"
+        },
+        {
+          "id": 270,
+          "line": 774,
+          "from": "酒吧女孩",
+          "to": "女服务生",
+          "local_first_surface": "女服务生"
+        },
+        {
+          "id": 271,
+          "line": 776,
+          "from": "酒吧女孩",
+          "to": "女服务生",
+          "local_first_surface": "女服务生"
+        },
+        {
+          "id": 274,
+          "line": 779,
+          "from": "酒吧女孩",
+          "to": "女服务生",
+          "local_first_surface": "女服务生"
+        },
+        {
+          "id": 275,
+          "line": 783,
+          "from": "酒吧女孩",
+          "to": "女服务生",
+          "local_first_surface": "女服务生"
+        },
+        {
+          "id": 276,
+          "line": 788,
+          "from": "酒吧女孩",
+          "to": "女服务生",
+          "local_first_surface": "女服务生"
+        },
+        {
+          "id": 277,
+          "line": 790,
+          "from": "酒吧女孩",
+          "to": "女服务生",
+          "local_first_surface": "女服务生"
+        },
+        {
+          "id": 280,
+          "line": 797,
+          "from": "酒吧女孩",
+          "to": "女服务生",
+          "local_first_surface": "女服务生"
+        },
+        {
+          "id": 282,
+          "line": 800,
+          "from": "酒吧女孩",
+          "to": "女服务生",
+          "local_first_surface": "女服务生"
+        },
+        {
+          "id": 284,
+          "line": 805,
+          "from": "酒吧女孩",
+          "to": "女服务生",
+          "local_first_surface": "女服务生"
+        },
+        {
+          "id": 285,
+          "line": 807,
+          "from": "酒吧女孩",
+          "to": "女服务生",
+          "local_first_surface": "女服务生"
+        },
+        {
+          "id": 287,
+          "line": 810,
+          "from": "酒吧女孩",
+          "to": "女服务生",
+          "local_first_surface": "女服务生"
+        },
+        {
+          "id": 289,
+          "line": 814,
+          "from": "酒吧女孩",
+          "to": "女服务生",
+          "local_first_surface": "女服务生"
+        },
+        {
+          "id": 290,
+          "line": 818,
+          "from": "酒吧女孩",
+          "to": "女服务生",
+          "local_first_surface": "女服务生"
+        },
+        {
+          "id": 292,
+          "line": 823,
+          "from": "酒吧女孩",
+          "to": "女服务生",
+          "local_first_surface": "女服务生"
+        }
+      ]
+    }
+  }
+}

@@ -91,6 +91,16 @@ def main() -> None:
             stats["ambiguous"] += 1
             continue
         if len(set(labels)) != 1 or labels[0] is None:
+            # Third-vote tie-break: the existing answer + one arbiter agreeing
+            # with it is a 2:1 majority.  Only a genuine 1:1:1 (both arbiters
+            # propose *different* non-v1 labels) needs human adjudication.
+            v1c = (queue.get(d, {}) or {}).get("v1_canon")
+            if labels.count(v1c) == 1 and labels.count(None) == 0:
+                final.append({**queue.get(d, {}), "d": d, "line": rec["line"],
+                              "v1": rec["v1"], "decision": "keep", "final": v1c,
+                              "source": "split_v1_tiebreak", "evidence": None})
+                stats["split_v1_tiebreak"] += 1
+                continue
             unresolved.append({
                 **queue.get(d, {}),
                 "reason": "arbiter_split" if len(set(labels)) != 1 else "unmapped_label",

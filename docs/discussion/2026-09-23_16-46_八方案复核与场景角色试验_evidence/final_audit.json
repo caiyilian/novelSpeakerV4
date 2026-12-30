@@ -1,0 +1,499 @@
+{
+  "schemes": {
+    "1": {
+      "contfull": 1271,
+      "evledger": 1265,
+      "scene": 1287,
+      "arb": 1300,
+      "arb3": 1305,
+      "ref": 1300,
+      "arb5": 1290,
+      "npfix": 1281,
+      "final": 1303
+    },
+    "2": {
+      "contfull": 1256,
+      "evledger": 1305,
+      "scene": 1328,
+      "arb": 1317,
+      "arb3": 1318,
+      "ref": 1284,
+      "arb5": 1297,
+      "npfix": 1256,
+      "final": 1324
+    },
+    "3": {
+      "contfull": 1164,
+      "evledger": 1175,
+      "scene": 1159,
+      "arb": 1178,
+      "arb3": 1177,
+      "ref": 1178,
+      "arb5": 1179,
+      "npfix": 1164,
+      "final": 1180
+    },
+    "4": {
+      "contfull": 1429,
+      "evledger": 1423,
+      "scene": 1422,
+      "arb": 1454,
+      "arb3": 1463,
+      "ref": 1438,
+      "arb5": 1444,
+      "npfix": 1452,
+      "final": 1455
+    },
+    "5": {
+      "contfull": 1341,
+      "evledger": 1338,
+      "scene": 1325,
+      "arb": 1371,
+      "arb3": 1370,
+      "ref": 1351,
+      "arb5": 1357,
+      "npfix": 1363,
+      "final": 1372
+    },
+    "total": {
+      "contfull": 6461,
+      "evledger": 6506,
+      "scene": 6521,
+      "arb": 6620,
+      "arb3": 6633,
+      "ref": 6551,
+      "arb5": 6567,
+      "npfix": 6516,
+      "final": 6634
+    }
+  },
+  "pilot": {
+    "1": {
+      "n": 1349,
+      "arb_correct": 1300,
+      "combined_correct": 1300,
+      "arb_current_vault": 1293,
+      "combined_current_vault": 1293,
+      "arb_pct": 96.3677,
+      "combined_pct": 96.3677,
+      "required_for_95": 1282,
+      "rescues": 0,
+      "damages": 0,
+      "residual": {
+        "generic->named": 4,
+        "cont_ev_agree": 29,
+        "named->named": 36,
+        "cont_ev_disagree": 20,
+        "named->generic": 3,
+        "generic->generic": 6
+      },
+      "top_confusions": [
+        [
+          "无人称引语",
+          "罗伦斯",
+          11
+        ],
+        [
+          "赫萝|贤狼赫萝",
+          "罗伦斯",
+          9
+        ],
+        [
+          "罗伦斯",
+          "赫萝",
+          7
+        ],
+        [
+          "米隆商行的人|米隆商行成员|米隆商行同伴",
+          "商行手下",
+          4
+        ],
+        [
+          "无人称引语",
+          "赫萝",
+          2
+        ],
+        [
+          "米隆商行的人|米隆商行职员",
+          "商行手下",
+          2
+        ],
+        [
+          "马贺特|列支敦•马贺特",
+          "罗伦斯",
+          2
+        ],
+        [
+          "村民",
+          "罗伦斯",
+          1
+        ],
+        [
+          "罗伦斯",
+          "叶勒",
+          1
+        ],
+        [
+          "村民",
+          "叶勒",
+          1
+        ]
+      ]
+    },
+    "2": {
+      "n": 1425,
+      "arb_correct": 1317,
+      "combined_correct": 1370,
+      "arb_current_vault": 1317,
+      "combined_current_vault": 1370,
+      "arb_pct": 92.4211,
+      "combined_pct": 96.1404,
+      "required_for_95": 1354,
+      "rescues": 53,
+      "damages": 0,
+      "residual": {
+        "generic->named": 6,
+        "cont_ev_agree": 42,
+        "named->named": 29,
+        "cont_ev_disagree": 13,
+        "generic->generic": 20
+      },
+      "top_confusions": [
+        [
+          "无人称引语",
+          "罗伦斯",
+          10
+        ],
+        [
+          "赫萝",
+          "罗伦斯",
+          7
+        ],
+        [
+          "商行老板|商行的老板",
+          "商人",
+          7
+        ],
+        [
+          "罗伦斯",
+          "赫萝",
+          6
+        ],
+        [
+          "商行员工|中年男子",
+          "雷玛里欧商行手下",
+          6
+        ],
+        [
+          "路人",
+          "罗伦斯",
+          2
+        ],
+        [
+          "路人",
+          "商人",
+          2
+        ],
+        [
+          "卫兵",
+          "检查官",
+          2
+        ],
+        [
+          "旅馆老板",
+          "老板",
+          2
+        ],
+        [
+          "酒吧老板",
+          "老板",
+          2
+        ]
+      ]
+    },
+    "3": {
+      "n": 1215,
+      "arb_correct": 1178,
+      "combined_correct": 1178,
+      "arb_current_vault": 1178,
+      "combined_current_vault": 1178,
+      "arb_pct": 96.9547,
+      "combined_pct": 96.9547,
+      "required_for_95": 1155,
+      "rescues": 0,
+      "damages": 0,
+      "residual": {
+        "named->named": 31,
+        "cont_ev_agree": 32,
+        "cont_ev_disagree": 5,
+        "named->generic": 3,
+        "generic->named": 3
+      },
+      "top_confusions": [
+        [
+          "无人称引语",
+          "罗伦斯",
+          6
+        ],
+        [
+          "狄安•鲁本斯",
+          "狄安娜",
+          6
+        ],
+        [
+          "罗伦斯",
+          "赫萝",
+          3
+        ],
+        [
+          "罗伦斯",
+          "马克",
+          3
+        ],
+        [
+          "马克|马克•柯尔",
+          "罗伦斯",
+          2
+        ],
+        [
+          "无人称引语",
+          "商人",
+          2
+        ],
+        [
+          "赫萝",
+          "罗伦斯",
+          2
+        ],
+        [
+          "马克",
+          "罗伦斯",
+          2
+        ],
+        [
+          "罗伦斯",
+          "阿玛堤",
+          2
+        ],
+        [
+          "老板",
+          "罗伦斯",
+          2
+        ]
+      ]
+    },
+    "4": {
+      "n": 1561,
+      "arb_correct": 1454,
+      "combined_correct": 1487,
+      "arb_current_vault": 1454,
+      "combined_current_vault": 1487,
+      "arb_pct": 93.1454,
+      "combined_pct": 95.2594,
+      "required_for_95": 1483,
+      "rescues": 33,
+      "damages": 0,
+      "residual": {
+        "named->named": 60,
+        "cont_ev_agree": 38,
+        "generic->named": 3,
+        "cont_ev_disagree": 36,
+        "named->generic": 9,
+        "generic->generic": 2
+      },
+      "top_confusions": [
+        [
+          "艾莉莎",
+          "罗伦斯",
+          10
+        ],
+        [
+          "赫萝",
+          "罗伦斯",
+          7
+        ],
+        [
+          "无人称引语",
+          "罗伦斯",
+          6
+        ],
+        [
+          "罗伦斯",
+          "无人称引语",
+          6
+        ],
+        [
+          "罗伦斯",
+          "赫萝",
+          6
+        ],
+        [
+          "艾莉莎",
+          "艾凡",
+          3
+        ],
+        [
+          "人们",
+          "村民",
+          3
+        ],
+        [
+          "男子",
+          "村民",
+          2
+        ],
+        [
+          "无人称引语",
+          "艾莉莎",
+          2
+        ],
+        [
+          "罗伦斯",
+          "艾莉莎",
+          2
+        ]
+      ]
+    },
+    "5": {
+      "n": 1459,
+      "arb_correct": 1371,
+      "combined_correct": 1399,
+      "arb_current_vault": 1371,
+      "combined_current_vault": 1399,
+      "arb_pct": 93.9685,
+      "combined_pct": 95.8876,
+      "required_for_95": 1387,
+      "rescues": 30,
+      "damages": 2,
+      "residual": {
+        "named->named": 53,
+        "cont_ev_disagree": 24,
+        "generic->named": 2,
+        "cont_ev_agree": 36,
+        "named->generic": 3,
+        "generic->generic": 2
+      },
+      "top_confusions": [
+        [
+          "赫萝",
+          "罗伦斯",
+          8
+        ],
+        [
+          "无人称引语",
+          "罗伦斯",
+          6
+        ],
+        [
+          "罗伦斯",
+          "赫萝",
+          6
+        ],
+        [
+          "罗伦斯",
+          "无人称引语",
+          6
+        ],
+        [
+          "罗伦斯",
+          "伊弗",
+          5
+        ],
+        [
+          "芙洛儿•波伦|伊弗",
+          "罗伦斯",
+          4
+        ],
+        [
+          "伊弗",
+          "罗伦斯",
+          4
+        ],
+        [
+          "酒吧女孩",
+          "女服务生",
+          2
+        ],
+        [
+          "赫萝",
+          "无人称引语",
+          2
+        ],
+        [
+          "梅尔妲",
+          "罗伦斯",
+          2
+        ]
+      ]
+    }
+  },
+  "total_quotes": 7009,
+  "missing_outputs": {
+    "1": {
+      "contfull": 3,
+      "evledger": 0,
+      "scene": 0,
+      "arb": 0,
+      "arb3": 0,
+      "ref": 0,
+      "arb5": 2,
+      "npfix": 3,
+      "final": 0
+    },
+    "2": {
+      "contfull": 33,
+      "evledger": 0,
+      "scene": 0,
+      "arb": 0,
+      "arb3": 0,
+      "ref": 19,
+      "arb5": 13,
+      "npfix": 33,
+      "final": 0
+    },
+    "3": {
+      "contfull": 0,
+      "evledger": 0,
+      "scene": 0,
+      "arb": 0,
+      "arb3": 0,
+      "ref": 0,
+      "arb5": 0,
+      "npfix": 0,
+      "final": 0
+    },
+    "4": {
+      "contfull": 0,
+      "evledger": 0,
+      "scene": 0,
+      "arb": 0,
+      "arb3": 0,
+      "ref": 0,
+      "arb5": 0,
+      "npfix": 0,
+      "final": 0
+    },
+    "5": {
+      "contfull": 0,
+      "evledger": 0,
+      "scene": 0,
+      "arb": 0,
+      "arb3": 0,
+      "ref": 0,
+      "arb5": 0,
+      "npfix": 0,
+      "final": 0
+    }
+  },
+  "pilot_total": {
+    "before": 6620,
+    "after": 6734,
+    "before_pct": 94.45,
+    "after_pct": 96.0765,
+    "gain": 114,
+    "target_95": 6659,
+    "macro_avg_pct": 96.122,
+    "before_current_vault": 6613,
+    "after_current_vault": 6727
+  }
+}
