@@ -102,15 +102,15 @@ python arbiter_agent.py --volume 1 --tag arb
 
 | 排名 | 方案 | 脚本 | 归一后（主） | 严格 | 结论 |
 | ---: | --- | --- | ---: | ---: | --- |
-| 1 | **综合两层仲裁** | `final_arbiter.py` | **96.75%** | 91.66% | 当前最优 |
-| 2 | 三通道仲裁 | `arbiter3_agent.py` | 96.61% | 91.51% | 与最优差 0.15pp |
-| 3 | 分歧仲裁 | `arbiter_agent.py` | 96.11% | 91.10% | 机制最简洁 |
-| 4 | 精确契约 | `arbiter5_agent.py` | 95.37% | 90.37% | 健壮性改进 |
-| 5 | 对抗裁决 | `refuter_agent.py` | 95.08% | 90.09% | 与分歧仲裁互补 |
-| 6 | 场景块 | `scene_block_agent.py` | 94.73% | 90.23% | 场景级视野 |
-| 7 | 判据修正 | `np_refine_agent.py` | 94.53% | 89.56% | 事后补救 |
-| 8 | 整卷通道 | `evidence_annotate.py` | 94.37% | 89.85% | 第二信号源 |
-| — | cont基线 | `cont_agent.py` | 90.94% | 87.46% | 逐条滚动 |
+| 1 | **综合两层仲裁** | `final_arbiter.py` | **96.93%** | 91.84% | 当前最优 |
+| 2 | 三通道仲裁 | `arbiter3_agent.py` | 96.76% | 91.84% | 与最优差 0.15pp |
+| 3 | 分歧仲裁 | `arbiter_agent.py` | 96.29% | 91.28% | 机制最简洁 |
+| 4 | 精确契约 | `arbiter5_agent.py` | 95.55% | 90.55% | 健壮性改进 |
+| 5 | 对抗裁决 | `refuter_agent.py` | 95.26% | 90.27% | 与分歧仲裁互补 |
+| 6 | 场景块 | `scene_block_agent.py` | 94.84% | 90.36% | 场景级视野 |
+| 7 | 判据修正 | `np_refine_agent.py` | 94.71% | 89.74% | 事后补救 |
+| 8 | 整卷通道 | `evidence_annotate.py` | 94.48% | 89.97% | 第二信号源 |
+| — | cont基线 | `cont_agent.py` | 90.97% | 87.51% | 逐条滚动 |
 
 > 均为对 **答案 v2** 重算（不重跑标注）。逐卷数字见 `work/rescore/report.md`。
 
