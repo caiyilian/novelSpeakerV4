@@ -38,3 +38,8 @@ annotator/__pycache__/
 .workbuddy/
 .codebase-memory/
 .omo/
+
+# Nested repo / scratch
+novelSpeakV5/
+_fix_backup.py
+src/*.py~
