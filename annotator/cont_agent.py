@@ -316,6 +316,22 @@ def main():
     (out_dir / "ledger.json").write_text(json.dumps(ledger, ensure_ascii=False, indent=2),
                                          encoding="utf-8")
 
+    # deterministic alias normalization (optional): needs work/volN/registry.json
+    try:
+        import normalize_labels as nl
+        table = nl.load_table(args.volume)
+        if not table.get("_missing"):
+            text = (out_dir / "raw_output.txt").read_text(encoding="utf-8")
+            new, stats = nl.normalize_output(text, table)
+            (out_dir / "raw_output.normalized.txt").write_text(new, encoding="utf-8")
+            print(f"  归一后输出：{out_dir / 'raw_output.normalized.txt'} "
+                  f"(改写 {sum(1 for a, b in zip(text.splitlines(), new.splitlines()) if a != b)} 条)",
+                  flush=True)
+        else:
+            print("  未找到 work/vol{}/registry.json，跳过标签归一".format(args.volume), flush=True)
+    except ImportError:
+        pass
+
 
 if __name__ == "__main__":
     main()

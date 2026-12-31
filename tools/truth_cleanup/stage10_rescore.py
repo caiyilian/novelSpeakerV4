@@ -57,6 +57,12 @@ def canon(label: str, registry: dict) -> str:
     return r or label
 
 
+def norm_output(label: str, volume: int) -> str:
+    """Apply the production normalizer (annotator/normalize_labels.py)."""
+    from normalize_labels_proxy import resolve_label_for
+    return resolve_label_for(label, volume)
+
+
 def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--out", default=str(WORK / "rescore"))
@@ -82,11 +88,12 @@ def main() -> None:
                 row[f"v{v}"] = None
                 continue
             pred = read_pred(raw)
+            pred_n = {d: norm_output(lab, v) for d, lab in pred.items()}
             gold = read_v2(v)
             equiv = equiv_for(v)
             reg = json.loads((WORK / f"vol{v}" / "registry.json").read_text(encoding="utf-8"))
             n = min(len(gold), max(pred) if pred else 0)
-            strict = attr = 0
+            strict = attr = norm_hit = 0
             wrong = []
             for d in range(1, len(gold) + 1):
                 p = pred.get(d)
@@ -96,6 +103,9 @@ def main() -> None:
                     continue
                 if p == g:
                     strict += 1
+                    norm_hit += 1
+                elif pred_n.get(d) == g:
+                    norm_hit += 1
                 elif canon(p, reg) == canon(g, reg):
                     attr += 1
                 elif canon(g, reg) in equiv.get(p, []):
@@ -107,6 +117,7 @@ def main() -> None:
                 "total": total,
                 "strict": round(100 * strict / total, 2),
                 "attribution": round(100 * (strict + attr) / total, 2),
+                "normalized": round(100 * norm_hit / total, 2),
                 "wrong": len(wrong),
             }
             details.setdefault(name, {})[v] = wrong[:200]
@@ -114,20 +125,24 @@ def main() -> None:
         if all(vals):
             row["avg_strict"] = round(sum(x["strict"] for x in vals) / 5, 2)
             row["avg_attribution"] = round(sum(x["attribution"] for x in vals) / 5, 2)
+            row["avg_normalized"] = round(sum(x["normalized"] for x in vals) / 5, 2)
         scores.append(row)
 
     (out / "scores.json").write_text(
         json.dumps({"scores": scores, "errors_sample": details}, ensure_ascii=False, indent=1),
         encoding="utf-8")
 
-    lines = ["| 方案 | " + " | ".join(f"卷{v}" for v in range(1, 6)) + " | 平均(归属) |",
-             "|---|---:|---:|---:|---:|---:|---:|"]
+    lines = ["| 方案 | 口径 | " + " | ".join(f"卷{v}" for v in range(1, 6)) + " | 平均 |",
+             "|---|---|---:|---:|---:|---:|---:|---:|"]
     for r in scores:
-        cells = []
-        for v in range(1, 6):
-            x = r.get(f"v{v}")
-            cells.append("—" if not x else f"{x['attribution']:.2f}")
-        lines.append(f"| {r['scheme']} | " + " | ".join(cells) + f" | {r.get('avg_attribution','—')} |")
+        for key, label_txt in (("strict", "严格"), ("attribution", "归属"), ("normalized", "归一后")):
+            cells = []
+            for v in range(1, 6):
+                x = r.get(f"v{v}")
+                cells.append("—" if not x else f"{x[key]:.2f}")
+            avg = r.get({"strict": "avg_strict", "attribution": "avg_attribution",
+                         "normalized": "avg_normalized"}[key], "—")
+            lines.append(f"| {r['scheme']} | {label_txt} | " + " | ".join(cells) + f" | {avg} |")
     (out / "report.md").write_text("\n".join(lines) + "\n", encoding="utf-8")
     print("\n".join(lines))
 

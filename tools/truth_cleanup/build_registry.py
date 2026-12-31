@@ -101,6 +101,12 @@ def main() -> None:
             })
             label_map[can] = can
         label_map.update(patch.get("label_map") or {})
+        for can, aliases in (patch.get("add_aliases") or {}).items():
+            for c in chars:
+                if c["canonical"] == can:
+                    c["unique_aliases"] = sorted(set(c["unique_aliases"]) | set(aliases))
+            for a in aliases:
+                label_map.setdefault(a, can)
         for old, new in (patch.get("rename") or {}).items():
             for c in chars:
                 if c["canonical"] == old:
