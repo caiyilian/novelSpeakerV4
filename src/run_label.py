@@ -5857,7 +5857,7 @@ def main():
         _writeline("")
 
     # Deterministic alias normalization (no model calls).  Collapses surface
-    # variants (贤狼赫萝 / 伊弗 / 叶克伯 …) to the canonical entity names so the
+    # variants (honorifics, aliases, typos) to the canonical entity names so the
     # deliverable does not depend on which form the model happened to pick.
     if os.environ.get("NOVEL_NORMALIZE_LABELS", "1") != "0":
         try:
@@ -5872,7 +5872,8 @@ def main():
             if not _table.get("_missing") and os.path.exists(LABELED_PATH):
                 _res = _nlb.normalize_label_file(pathlib.Path(LABELED_PATH), _table,
                                                  dry_run=False)
-                _writeline(f"  Alias normalization: {_res['changes']} labels rewritten")
+                _writeline(f"  Alias normalization: {_res['changes']} labels rewritten "
+                           f"(table={len(_table.get('map') or {})} rules)")
         except Exception as _exc:  # noqa: BLE001 - never fail the run for this
             _writeline(f"  [normalize] skipped: {type(_exc).__name__}: {_exc}")
 
