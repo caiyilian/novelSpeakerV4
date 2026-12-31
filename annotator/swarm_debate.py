@@ -114,6 +114,7 @@ def main() -> None:
                     default=["deepseek-flash", "sensenova-6.9-flash",
                              "sensenova-6.8-flash-lite"])
     ap.add_argument("--tag", default="swarm1")
+    ap.add_argument("--min-votes", type=int, default=5)
     args = ap.parse_args()
 
     vol = args.volume
@@ -182,6 +183,9 @@ def main() -> None:
         canon = [resolve_label(v[2], registry) or v[2] for v in votes] or []
         cnt = Counter(canon)
         winner, freq = (cnt.most_common(1)[0] if cnt else (base[d], 0))
+        # 只在强共识（>=5/6）时采纳蜂群结论，其余保留基线
+        if cnt and freq < args.min_votes:
+            winner = base[d]
         gc = resolve_label(gold[d], registry) or gold[d]
         ok_vote += winner == gc
         ok_base += (resolve_label(base[d], registry) or base[d]) == gc
