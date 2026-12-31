@@ -22,6 +22,7 @@ import os
 import re
 import json
 import ast
+import pathlib
 import requests
 import argparse
 import time
@@ -5854,6 +5855,26 @@ def main():
 
     if quiet_mode:
         _writeline("")
+
+    # Deterministic alias normalization (no model calls).  Collapses surface
+    # variants (贤狼赫萝 / 伊弗 / 叶克伯 …) to the canonical entity names so the
+    # deliverable does not depend on which form the model happened to pick.
+    if os.environ.get("NOVEL_NORMALIZE_LABELS", "1") != "0":
+        try:
+            sys.path.insert(0, os.path.join(ROOT_DIR, "annotator"))
+            import normalize_labeled as _nlb  # noqa: E402
+            import normalize_labels as _nl  # noqa: E402
+            _vol = 1
+            _m = re.search(r"volume(\d+)", DATA_DIR.replace("\\", "/"))
+            if _m:
+                _vol = int(_m.group(1))
+            _table = _nl.load_table(_vol)
+            if not _table.get("_missing") and os.path.exists(LABELED_PATH):
+                _res = _nlb.normalize_label_file(pathlib.Path(LABELED_PATH), _table,
+                                                 dry_run=False)
+                _writeline(f"  Alias normalization: {_res['changes']} labels rewritten")
+        except Exception as _exc:  # noqa: BLE001 - never fail the run for this
+            _writeline(f"  [normalize] skipped: {type(_exc).__name__}: {_exc}")
 
     _writeline(f"\n{'='*60}")
     _writeline(f"  Annotation complete")
