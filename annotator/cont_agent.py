@@ -86,7 +86,7 @@ DISTILL_SYSTEM = (
 
 
 def call(messages, tools=None, max_tokens=1024, timeout=300):
-    payload = {"model": "deepseek-flash", "messages": messages,
+    payload = {"model": os.environ.get("NOVEL_MODEL", "deepseek-flash"), "messages": messages,
                "temperature": 0, "max_tokens": max_tokens, "reasoning_effort": "none"}
     if tools:
         payload["tools"] = tools
