@@ -41,7 +41,8 @@ def main() -> None:
               if gold.get(d) and pred.get(d) and (resolve_label(pred[d], reg) or pred[d]) == gold[d]]
         raw = [d for d in range(lo, hi + 1)
                if pred.get(d) and (resolve_label(pred[d], reg) or pred[d]) == gold.get(d)]
-        key = "guard" if ("_ng" not in tag and ("g3" in tag or tag.startswith("ab_on"))) else "no-guard"
+        key = "guard" if ("_ng" not in tag and (tag.startswith("g_") or "g3" in tag
+                                               or tag.startswith("ab_on"))) else "no-guard"
         groups[key].append((tag, len(ok), len(raw), hi - lo + 1))
 
     print(f"vol{vol} D{lo}-D{hi} (n={hi-lo+1}) — 判定以 v2 为准")

@@ -38,13 +38,35 @@ def canon_np(label: str) -> str:
     return "无人称引语" if label in NP_EQUIV else label
 
 
+def _merge_global(table: dict, entities: dict) -> dict:
+    """Add aliases that are globally unique but absent from this volume's table.
+
+    `伊弗` only appears as a surface form inside volume 5; when another volume's
+    run emits it the local registry cannot resolve it.  Only aliases that map to
+    exactly one canonical across all five volumes are in the global table, so
+    merging can never fuse two different entities.
+    """
+    gpath = ROOT / "annotator" / "label_tables_global.json"
+    if not gpath.exists():
+        return {"_missing": not bool(table or entities), "map": table, "entities": entities}
+    g = json.loads(gpath.read_text(encoding="utf-8"))
+    merged = dict(table)
+    for raw, can in (g.get("map") or {}).items():
+        merged.setdefault(raw, can)
+    for c in g.get("canonicals") or []:
+        entities.setdefault(c, {})
+    return {"_missing": not bool(merged or entities), "map": merged, "entities": entities,
+            "_global": True}
+
+
 def load_table(volume: int) -> dict:
     """Build the rewrite table from the cleaned ground truth.
 
-    Two sources, in order:
-      1. ``work/volN/registry.json``  — full registry from truth_cleanup
-      2. ``work/label_tables.json``   — small committed table {vol: {raw: canon}}
-    Without either, the normalizer stays inert (``_missing``), never guesses.
+    Sources, in order:
+      1. ``work/volN/registry.json``  — full per-volume registry (dev machines)
+      2. ``annotator/label_tables.json`` + ``label_tables_global.json`` — committed
+    Without any of them the normalizer stays inert (``_missing``), never guesses.
+    Both paths get the cross-volume fallback merged in.
     """
     path = WORK / f"vol{volume}" / "registry.json"
     if path.exists():
@@ -54,7 +76,7 @@ def load_table(volume: int) -> dict:
         for c in reg.get("characters", []):
             for a in c.get("unique_aliases") or []:
                 table.setdefault(a, c["canonical"])
-        return {"_missing": False, "map": table, "entities": entities}
+        return _merge_global(table, entities)
 
     small = ROOT / "annotator" / "label_tables.json"
     if small.exists():
@@ -62,9 +84,9 @@ def load_table(volume: int) -> dict:
         entry = data.get(str(volume)) or {}
         table = dict(entry.get("map") or {})
         entities = {c: {} for c in (entry.get("canonicals") or [])}
-        return {"_missing": not bool(table or entities), "map": table, "entities": entities}
+        return _merge_global(table, entities)
 
-    return {"_missing": True, "map": {}}
+    return _merge_global({}, {})
 
 
 ROLE_SUFFIX = ("手下", "员工", "职员", "同伴", "成员", "的人", "商行", "店里", "的店")
