@@ -12,7 +12,7 @@ like `罗伦斯|非人物发声`. This script re-judges every answer entry that 
 It rewrites those entries to a SINGLE label (subject or 无人称引语), and leaves
 everything else untouched. Original answers are backed up separately.
 
-Uses deepseek-v4-flash (only allowed model), high reasoning.
+Uses deepseek-flash (only allowed model), high reasoning.
 """
 from __future__ import annotations
 
@@ -47,7 +47,7 @@ NP_SYSTEM = (
 
 
 def call(messages, max_tokens=4096, timeout=900):
-    payload = {"model": "deepseek-v4-flash", "messages": messages,
+    payload = {"model": "deepseek-flash", "messages": messages,
                "temperature": 0, "max_tokens": max_tokens, "reasoning_effort": "high"}
     req = urllib.request.Request(
         ca.BASE_URL + "/chat/completions",

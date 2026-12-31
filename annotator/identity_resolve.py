@@ -43,7 +43,7 @@ SYSTEM = (
 
 
 def call(messages, timeout=600):
-    payload = {"model": "deepseek-v4-flash", "messages": messages,
+    payload = {"model": "deepseek-flash", "messages": messages,
                "temperature": 0, "max_tokens": 4096, "reasoning_effort": "none"}
     req = urllib.request.Request(
         BASE_URL + "/chat/completions",

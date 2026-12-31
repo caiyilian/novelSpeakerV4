@@ -75,7 +75,7 @@ DISTILL_SYSTEM = (
 
 
 def call(messages, tools=None, max_tokens=1024, timeout=300):
-    payload = {"model": "deepseek-v4-flash", "messages": messages,
+    payload = {"model": "deepseek-flash", "messages": messages,
                "temperature": 0, "max_tokens": max_tokens, "reasoning_effort": "none"}
     if tools:
         payload["tools"] = tools
@@ -221,7 +221,7 @@ def main():
     ap.add_argument("--end", type=int, default=0)
     ap.add_argument("--compress-tokens", type=int, default=600000,
                     help="compress when accumulated prompt_tokens exceed this "
-                         "(deepseek-v4-flash window is 1M; 60% safety margin)")
+                         "(deepseek-flash window is 1M; 60% safety margin)")
     ap.add_argument("--tag", default="cont")
     ap.add_argument("--resume", action="store_true")
     args = ap.parse_args()

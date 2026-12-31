@@ -125,7 +125,7 @@ def parse_output(text, expected_count):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--volume", type=int, default=1)
-    ap.add_argument("--model", default="deepseek-v4-flash")
+    ap.add_argument("--model", default="deepseek-flash")
     ap.add_argument("--max-tokens", type=int, default=65536)
     ap.add_argument("--thinking", default="none",
                     help="'none' disables reasoning; 'default' keeps it")

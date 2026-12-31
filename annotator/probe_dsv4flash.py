@@ -241,7 +241,7 @@ def stage_json(model):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("stage", choices=["basic", "tools", "json", "all"])
-    ap.add_argument("--model", default="deepseek-v4-flash")
+    ap.add_argument("--model", default="deepseek-flash")
     args = ap.parse_args()
 
     stages = ["basic", "tools", "json"] if args.stage == "all" else [args.stage]

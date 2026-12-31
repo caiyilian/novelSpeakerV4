@@ -95,7 +95,7 @@ def main():
         f"请逐条输出 `编号 A` 或 `编号 B`，必须输出全部 {len(items)} 条。"
     )
     payload = {
-        "model": "deepseek-v4-flash",
+        "model": "deepseek-flash",
         "messages": [{"role": "system", "content": system_prompt},
                      {"role": "user", "content": user}],
         "temperature": 0, "max_tokens": args.max_tokens,

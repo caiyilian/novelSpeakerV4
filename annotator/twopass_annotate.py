@@ -106,7 +106,7 @@ def parse_labels(text):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--volume", type=int, default=5)
-    ap.add_argument("--model", default="deepseek-v4-flash")
+    ap.add_argument("--model", default="deepseek-flash")
     ap.add_argument("--ledger-model", default=None)
     ap.add_argument("--reasoning", default="none")
     ap.add_argument("--max-tokens", type=int, default=65536)

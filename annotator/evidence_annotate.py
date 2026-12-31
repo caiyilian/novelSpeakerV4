@@ -71,7 +71,7 @@ FEWSHOT_NONPERSON = (
 
 
 def call(messages, max_tokens=65536, reasoning="none", timeout=3600, temperature=0.0):
-    payload = {"model": "deepseek-v4-flash", "messages": messages,
+    payload = {"model": "deepseek-flash", "messages": messages,
                "temperature": temperature, "max_tokens": max_tokens}
     if reasoning != "default":
         payload["reasoning_effort"] = reasoning
@@ -232,7 +232,7 @@ def main():
         basis_counts[v["basis"]] = basis_counts.get(v["basis"], 0) + 1
 
     report = {
-        "volume": args.volume, "model": "deepseek-v4-flash",
+        "volume": args.volume, "model": "deepseek-flash",
         "prompt_version": args.tag, "thinking": "none",
         "expected_quotes": count, "parsed_quotes": len(rich),
         "finish_reason": data["choices"][0].get("finish_reason"),
