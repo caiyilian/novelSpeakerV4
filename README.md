@@ -65,7 +65,9 @@ python evidence_annotate.py --volume 1 --with-ledger --tag evledger
 python score_fixed.py --evidence frozen
 
 # 4) 标签归一（确定性后处理，零模型调用）
-python normalize_labels.py --all
+python normalize_labels.py --all          # 归一各个 raw_output.txt
+python normalize_labeled.py --all         # 归一最终产物 labeled.txt（自动备份）
+#    主流程已内置：run_label.py 跑完会自动归一，NOVEL_NORMALIZE_LABELS=0 可关
 
 # 5) 分歧仲裁（最优方案，需先切分支）
 git checkout feat/scheme-2-arbiter
