@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import pathlib
 import re
 import sys
@@ -20,6 +21,13 @@ HERE = pathlib.Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 from probe_dsv4flash import BASE_URL, API_KEY, OPENER, RESULTS, usage_of  # noqa: E402
 from twopass_annotate import build  # noqa: E402
+
+# A/B switch: NOVEL_GUARD=0 reproduces the pre-2026-12-31 prompt exactly.
+GUARD_BLOCK = (
+    "  · 引号内只有声音字（拟声词），如「咚」「唰」「啪」「锵」——紧邻有个人物也**不能**归给他；\n"
+    "  · 引号紧邻出现「这句」「两个字」「这个称呼」「所谓」「一句」「写着」「形容」「描述」"
+    "「主张」「说法」等标记——此时引号内是语言材料，不是当场发言；\n"
+)
 
 SYSTEM = (
     "你是小说对话说话人标注员。你会拿到一整卷小说全文（行首为原书行号）与全部待标注引语的编号清单。\n"
@@ -41,10 +49,8 @@ SYSTEM = (
     "而不是整段的整体印象。\n"
     "【无人称引语·触发清单】以下任一成立，说话人填 `无人称引语`，依据填 `引用非对话`"
     "（环境声响则填 `环境声`）：\n"
-    "  · 引号内只有声音字（拟声词），如「咚」「唰」「啪」「锵」——紧邻有个人物也**不能**归给他；\n"
-    "  · 引号紧邻出现「这句」「两个字」「这个称呼」「所谓」「一句」「写着」「形容」「描述」"
-    "「主张」「说法」等标记——此时引号内是语言材料，不是当场发言；\n"
-    "  · 引号内容是被引用的词句／说法／俗语／概念，例如「也就是『不喜欢拖着空荡荡的货台旅行』」「所谓『生意』」；\n"
+    + (GUARD_BLOCK if os.environ.get("NOVEL_GUARD", "1") != "0" else "")
+    + "  · 引号内容是被引用的词句／说法／俗语／概念，例如「也就是『不喜欢拖着空荡荡的货台旅行』」「所谓『生意』」；\n"
     "  · 无法挂住任何主体的神态／姿态字幕式引号（上下文无具体人物），例如「一副『不关我事』的模样」；\n"
     "  · 单独强调某个词或字，例如「加重语气说了『又』字」；\n"
     "  · 引号被当作语言材料来谈论，主语是「这句话」「这两个字」「这个说法」；\n"
