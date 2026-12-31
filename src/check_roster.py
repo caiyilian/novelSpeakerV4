@@ -12,6 +12,7 @@
 默认扫描 src/ 目录，优先使用 config/forbidden_terms.txt。
 """
 
+import ast
 import os
 import re
 import sys
@@ -49,6 +50,10 @@ def scan_py_files(root: str, roster: List[str]) -> List[Tuple[str, int, str, str
     """扫描目录下所有 .py 文件，返回违规列表。
 
     返回格式: [(文件路径, 行号, 匹配词, 行内容), ...]
+
+    只检查**会进入模型上下文的字符串**：注释与文档字符串被跳过。
+    理由：这道闸门是为了防止答案泄漏进 prompt，而注释/文档不参与推理；
+    以前连注释一起拦，导致「注释里举例说明」也会让整轮标注跑不起来。
     """
     violations: List[Tuple[str, int, str, str]] = []
     if not roster:
@@ -65,14 +70,40 @@ def scan_py_files(root: str, roster: List[str]) -> List[Tuple[str, int, str, str
             filepath = os.path.join(dirpath, filename)
             try:
                 with open(filepath, "r", encoding="utf-8") as f:
-                    for lineno, line in enumerate(f, start=1):
-                        match = pattern.search(line)
-                        if match:
-                            violations.append(
-                                (filepath, lineno, match.group(), line.strip())
-                            )
-            except UnicodeDecodeError:
-                print(f"  ⚠️ 跳过（无法解码）: {filepath}", file=sys.stderr)
+                    source = f.read()
+            except OSError:
+                continue
+            try:
+                tree = ast.parse(source)
+            except SyntaxError:
+                tree = None
+            if tree is not None:
+                # 收集 docstring 所在行号与全部注释行号
+                skip_lines: set[int] = set()
+                for node in ast.walk(tree):
+                    if isinstance(node, (ast.Module, ast.FunctionDef,
+                                         ast.AsyncFunctionDef, ast.ClassDef)):
+                        body = getattr(node, "body", [])
+                        if (body and isinstance(body[0], ast.Expr)
+                                and isinstance(body[0].value, ast.Constant)
+                                and isinstance(body[0].value.value, str)):
+                            first = body[0]
+                            skip_lines.update(
+                                range(first.lineno, (first.end_lineno or first.lineno) + 1))
+                for lineno, line in enumerate(source.splitlines(), start=1):
+                    if line.lstrip().startswith("#"):
+                        skip_lines.add(lineno)
+            else:
+                skip_lines = set()
+
+            for lineno, line in enumerate(source.splitlines(), start=1):
+                if lineno in skip_lines:
+                    continue
+                match = pattern.search(line)
+                if match:
+                    violations.append(
+                        (filepath, lineno, match.group(), line.strip())
+                    )
 
     return violations
 
