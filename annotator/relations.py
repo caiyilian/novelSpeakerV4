@@ -111,10 +111,21 @@ NAME_SOURCES = ("canonical", "registry", "full")
 WEAK_SUFFIX = set("他她它我你汝咱俺您谁这那")
 
 STOP_CLAUSE = set("谁这那此该各某每")
+# Longest first: re alternation is first-match, not longest-match.
 CLAUSE_ACCEPT_SHAPE = re.compile(
-    r"(?:骑士|女子?|男子?|少女|少年|老人|老翁|旅人|行人|男人|女人|大汉|众人|人们|"
-    r"商人|农夫|村民|民众|人们|手下|卫兵?|兵士|士兵|士兵|老板|店主|仆人|侍从|"
-    r"大叔|大爷|大妈|孩子|小孩|家伙|青年|年轻人|中年人|声音|回答|发问)"
+    r"(?:年轻旅行商人|米隆商行行长|旅行商人|年轻商人|大人|少年|老汉|士兵|"
+    r"骑士|女子|女孩|少女|女生|男子|男人|男孩|少年|老人|老翁|旅人|行人|女人|"
+    r"大汉|众人|人们|人群|商人|农夫|村民|民众|手下|卫兵?|兵士|老板|店主|仆人|"
+    r"侍从|大叔|大爷|大妈|孩子|小孩|家伙|青年|年轻人|中年人|姑娘|妇人|店主|"
+    r"姑娘|少爷|小姐)"
+)
+# Endings that make a bare noun phrase an *object* rather than a speaker subject.
+OBJECT_TAIL = ("的", "着", "了")
+SPEECH_TAIL_VERB = re.compile(
+    r"(?:说道|说着|说|问道|问着|问|答道|答|回道|回答着|回答|应道|回应|喊道|喊|叫道|叫|"
+    r"念着|念道|吼|笑道|笑着说|苦笑着|笑|骂道|骂|叹道|叹|嘀咕|喃喃|咕哝|"
+    r"开口|补充|插嘴|抗议|抱怨|附和|宣称|宣布|解释|催促|命令|要求|嘟囔|"
+    r"承认|否认|表示|强调|提醒|警告|指出|说明|建议|反问|追问|嚷|吆喝|招呼)$"
 )
 # body / appearance cues that describe a *person* without using a name
 DESCRIPTOR_CUE = re.compile(
@@ -242,13 +253,15 @@ def resolve_speaker_chunk(
 
     Returns (label, source_surface, confidence) or None.
 
-    Scoring (deterministic):
+    Deterministic scoring:
       +3  longest-name suffix match
       -2  the match ends in a weak deictic (他/她/这/那…) → probably a pronoun
       +1  the residue before the name looks like a verb phrase (…地/…着/…了)
       -3  the residue ends as a bare noun phrase ("的…") → likely not a speaker
       +2  sentence-shape cue (骑士/少女/男子/…)
       +1  surface is the canonical name
+    Bare nouns (no known name) additionally require a speech verb or an
+    attribution carrier (的) to count as a speaker.
     """
     clause = chunk.strip("，,、；;：: \n\t")
     if not clause:
@@ -256,30 +269,62 @@ def resolve_speaker_chunk(
     clause = re.split(r"[，,、；;：:]", clause)[-1].strip()
     if not clause:
         return None
+    return _score_clause(clause, table, allow_surface=allow_surface)
+
+
+def _score_clause(
+    clause: str, table: AliasTable, *, allow_surface: bool = True
+) -> tuple[str, str, float] | None:
+    # 1) A name followed by an attribution verb is the subject, even with
+    #    other words in between ("罗伦斯一边说", "赫萝冷笑着说", "骑士说道").
+    if SPEECH_TAIL_VERB.search(clause):
+        for pos, end, label, surface in table.find(clause):
+            residue = clause[end:]
+            if residue.endswith("的"):
+                continue
+            if len(residue) <= 12:
+                return label, surface, 0.90 if surface == label else 0.75
     hit = _longest_suffix_name(clause, table)
-    score = 0.0
     if hit:
         label, surface = hit
-        score += 3.0
+        score = 3.0
         if surface[-1] in WEAK_SUFFIX:
             score -= 2.0
         if surface == label:
             score += 1.0
         residue = clause[: -len(surface)]
-        if residue:
-            if residue.endswith(("地", "着", "了", "得")):
-                score += 1.0
-            elif residue.endswith("的") or SENTENCE_SHAPE.search(residue):
+        if residue.endswith(("地", "着", "了", "得")):
+            score += 1.0
+        elif residue:
+            # the name is not the subject: "罗伦斯的侧脸" / "骑士骄傲地挺起..."
+            if residue.endswith("的") or SENTENCE_SHAPE.search(residue):
                 score -= 3.0
+            else:
+                score -= 1.5
+        # A name followed by an attribution verb is the subject even if other
+        # words sit in between ("罗伦斯一边说", "赫萝冷笑着说").
+        if SPEECH_TAIL_VERB.search(clause):
+            score += 1.5
         if score < 2.0:
             return None
         return label, surface, min(0.95, 0.55 + 0.1 * score)
     if not allow_surface:
         return None
-    if CLAUSE_ACCEPT_SHAPE.search(clause) and len(clause) <= 8:
-        surface = CLAUSE_ACCEPT_SHAPE.search(clause).group(0)
-        return surface, surface, 0.45
-    return None
+    # Surface-only: "女孩懒洋洋地说着" / "年轻骑士说道" / "农夫...说道"
+    carry = (
+        SPEECH_TAIL_VERB.search(clause)
+        or "的" in clause[-3:]
+        or clause.endswith("回答")
+        or clause.endswith("声音")
+        or re.search(r"(?:说道|说|问道|回答|喊|叫|念|开口)$", clause)
+    )
+    if not carry:
+        return None
+    m = CLAUSE_ACCEPT_SHAPE.search(clause)
+    if not m:
+        return None
+    surface = m.group(0)
+    return surface, surface, 0.45
 
 
 # ─────────────────────────── text structure ───────────────────────────
@@ -336,55 +381,64 @@ def prose_units(lines: list[str]) -> list[dict]:
 
 
 def attribute_prose(units: list[dict], table: AliasTable) -> list[dict]:
-    """For each narrative unit, find "who speaks" and where.
+    """For each narrative unit, find "who speaks" and *where in the unit*.
 
     Two patterns:
-      P1  "<clause>「」..."      speaker named immediately before the quote
-      P2  "<clause><verb>"      nearest attribution verb; its clause names the speaker
+      P1  "<clause>「」..."      speaker named in the speech-verb clause that
+                                introduces an embedded quote ("罗伦斯开口说：「」")
+      P2  "<clause><verb>"      the attribution verb sits in the unit's *last*
+                                clause ("女孩懒洋洋地说着").  Requiring the last
+                                clause rejects relative clauses such as
+                                "罗伦斯喃喃念着骑士说的话".
+
+    Each unit keeps ``speakers`` with a character offset so the quote-level pass
+    can tell whether the hint leads into the quote or trails behind it.
     """
     out: list[dict] = []
     for unit in units:
         text = unit["text"]
-        hits = table.find(text)
-        if not hits:
-            continue
-        names_by_pos = {pos: (end, label, surface) for pos, end, label, surface in hits}
         found: list[dict] = []
 
-        # P1: speech-embedded quotes
-        for m in re.finditer(r"[^。！？!?…\n]{0,45}?[」]?\s*[」]?[：:]?\s*「", text):
-            window_start = max(0, m.start() - 42)
-            window = text[window_start:m.start()]
+        # P1: speech-embedded quotes — only when a real speech verb precedes it
+        for m in re.finditer(r"「", text):
+            window = text[max(0, m.start() - 42):m.start()]
             clause = re.split(r"[，,、；;：:。！？!?…]", window)[-1]
+            if not SPEECH_TAIL_VERB.search(clause.strip()):
+                continue
             cand = resolve_speaker_chunk(clause, table)
             if cand:
                 found.append(
                     {"char": cand[0], "surface": cand[1], "conf": cand[2] * 0.95,
                      "kind": "prose_speech", "pos": m.start()}
                 )
-                continue
-            near = [h for h in hits if window_start <= h[0] <= m.start()]
-            if near:
-                pos, end, label, surface = near[-1]
-                residue = text[end:m.start()].strip("，,、；;：: ")
-                if len(residue) <= 8:
-                    found.append({"char": label, "surface": surface, "conf": 0.6,
-                                  "kind": "prose_near", "pos": pos})
 
-        # P2: "X … 说道"
-        for m in ATTR_SENT.finditer(text):
-            chunk = m.group("chunk")
-            clause = re.split(r"[，,、；;：:]", chunk)[-1]
-            cand = resolve_speaker_chunk(clause, table)
+        # P2: the final clause carries the attribution verb
+        for sentence in re.split(r"[。！？!?…\n]", text):
+            if not sentence.strip():
+                continue
+            clauses = re.split(r"[，,、；;：:]", sentence)
+            last = clauses[-1]
+            if not SPEECH_TAIL_VERB.search(last):
+                continue
+            cand = resolve_speaker_chunk(last, table)
             if not cand:
-                cand = resolve_speaker_chunk(chunk, table)
-            if cand:
-                found.append(
-                    {"char": cand[0], "surface": cand[1], "conf": cand[2] * 0.8,
-                     "kind": "prose_verb", "pos": m.start()}
-                )
-        if found:
-            out.append({"lines": unit["lines"], "text": text, "speakers": found})
+                continue
+            is_named = cand[1] in table.all_forms() and cand[0] == cand[1]
+            found.append(
+                {"char": cand[0], "surface": cand[1],
+                 "conf": 0.75 if is_named else 0.5,
+                 "kind": "prose_verb", "pos": text.find(sentence)}
+            )
+
+        if not found:
+            continue
+        counts: Counter = Counter(f["char"] for f in found)
+        if len(counts) > 1:
+            top, top_n = counts.most_common(1)[0]
+            if top_n <= max(counts.values()):
+                # conflicting speakers in one paragraph: drop, not guess
+                continue
+        out.append({"lines": unit["lines"], "text": text, "speakers": found})
     return out
 
 
@@ -398,26 +452,99 @@ def _clause_before(lines: list[str], line_idx: int, end_col: int) -> str:
     return re.split(r"[，,、；;：:]", before)[-1]
 
 
+def split_displays(lines: list[str], recs: list[dict]) -> list[dict]:
+    """Group quotes into *displays*: blocks separated by narrative prose.
+
+    A display is the set of quote lines that sit back to back (no narrative
+    line between them).  Inside a display, nothing in the text says who speaks
+    each turn — only alternation can help.  Across displays, the surrounding
+    prose does.
+    """
+    displays: list[dict] = []
+    cur: list[dict] = []
+    prev_line = None
+    for rec in recs:
+        if cur and prev_line is not None and rec["line"] > prev_line + 1:
+            gap_is_prose = any(
+                lines[k - 1].strip() and "「" not in lines[k - 1]
+                for k in range(prev_line + 1, rec["line"])
+            )
+            if gap_is_prose:
+                displays.append({"quotes": cur})
+                cur = []
+        cur.append(rec)
+        prev_line = rec["line"]
+    if cur:
+        displays.append({"quotes": cur})
+    for idx, display in enumerate(displays):
+        display["display_index"] = idx
+        display["d_start"] = display["quotes"][0]["d"]
+        display["d_end"] = display["quotes"][-1]["d"]
+        display["line_start"] = display["quotes"][0]["line"]
+        display["line_end"] = display["quotes"][-1]["line"]
+    return displays
+
+
+def _leading_name(
+    text: str, table: AliasTable, *, bound_first_clause: bool = False
+) -> tuple[str, str, float] | None:
+    """Speaker when the paragraph *starts* with a name / subject noun."""
+    head = text.strip()
+    if bound_first_clause:
+        head = re.split(r"[，,、；;：:。！？!?…]", head)[0]
+    cand = resolve_speaker_chunk(head, table)
+    if cand:
+        return cand
+    # "女孩的回答让罗伦斯感到意外" → the reply belongs to 女孩
+    m = re.match(r"^\s*(?P<n>[\u4e00-\u9fff]{1,6}?)(?:的回答|的发言|的声音|的话|问道|答道)", head)
+    if m:
+        hit = _longest_suffix_name(m.group("n"), table)
+        if hit:
+            return hit[0], hit[1], 0.55
+        m2 = CLAUSE_ACCEPT_SHAPE.search(m.group("n"))
+        if m2:
+            return m2.group(0), m2.group(0), 0.45
+    return None
+
+
 def quote_cues(
-    recs: list[dict], lines: list[str], table: AliasTable, prose: list[dict]
+    recs: list[dict],
+    lines: list[str],
+    table: AliasTable,
+    prose: list[dict],
+    displays: list[dict],
 ) -> dict[int, dict]:
-    """Direct-adjacency cues for every quote."""
+    """Direct-adjacency cues for every quote.
+
+    Sources, strongest first
+      tail     「引语」X对Y说      (rare in this corpus: 2 lines / vol)
+      left     <clause>「引语」     same line, clause carries a speech verb
+      prev     the quote opens the first line of a paragraph whose *speaker*
+               cue trails at the end ("\\n「…」\\n罗伦斯苦笑着说")
+      next     the quote is a standalone line / ends a paragraph and the next
+               paragraph opens by naming the speaker ("「…」\\n女孩说。")
+      addressee  recorded but never used as the speaker
+    """
     prose_by_line: dict[int, list[dict]] = defaultdict(list)
     for unit in prose:
         for ln in unit["lines"]:
             prose_by_line[ln].extend(unit["speakers"])
-    cue_by_line: dict[int, list[dict]] = defaultdict(list)
-    for rec in recs:
-        cue_by_line[rec["line"]].append(rec)
+    quote_lines = {rec["line"] for rec in recs}
+    display_of = {}
+    for display in displays:
+        for d in range(display["d_start"], display["d_end"] + 1):
+            display_of[d] = display
 
     out: dict[int, dict] = {}
     for rec in recs:
+        d = rec["d"]
         ln = rec["line"]
         idx = ln - 1
         line = lines[idx]
         cues: list[dict] = []
+        display = display_of[d]
 
-        # tail on the same line: 「引语」X对Y说
+        # tail on the same line: 「引语」X对Y说 / 「引语」罗伦斯苦笑着说
         tail = line[rec["end"]:]
         if tail.strip():
             m = ADDRESS_AFTER.match(tail)
@@ -431,56 +558,74 @@ def quote_cues(
                     cues.append({"char": first[0], "source": "addressee", "conf": 0.4,
                                  "line": ln, "surface": first[1]})
             else:
-                m = re.match(r"^\s*([^「」。！？]{0,20}?)" + _VERB, tail)
-                if m:
-                    cand = resolve_speaker_chunk(m.group(1), table)
-                    if cand:
-                        cues.append({"char": cand[0], "source": "tail", "conf": cand[2],
-                                     "line": ln, "surface": cand[1]})
+                cand = resolve_speaker_chunk(tail, table)
+                if cand:
+                    cues.append({"char": cand[0], "source": "tail", "conf": cand[2],
+                                 "line": ln, "surface": cand[1]})
 
-        # left clause on the same line: 赫萝一边说，一边「…」
-        if rec["start"] > 0:
+        # left clause on the same line
+        if rec["start"] > 0 and "「" not in line[:rec["start"]]:
             clause = _clause_before(lines, idx, rec["start"])
-            cand = resolve_speaker_chunk(clause, table)
-            if cand:
-                cues.append({"char": cand[0], "source": "left", "conf": cand[2] * 0.9,
-                             "line": ln, "surface": cand[1]})
+            if SPEECH_TAIL_VERB.search(clause):
+                cand = resolve_speaker_chunk(clause, table)
+                if cand:
+                    cues.append({"char": cand[0], "source": "left", "conf": cand[2] * 0.9,
+                                 "line": ln, "surface": cand[1]})
 
-        # previous narrative unit (the text right before the quote line)
-        prev_idx = idx - 1
-        if prev_idx >= 0 and "「" not in lines[prev_idx]:
-            for sp in prose_by_line.get(prev_idx, []):
-                conf = 0.55 if sp["kind"] == "prose_verb" else 0.6
-                if abs(sp["pos"] - 0) == 0:
-                    pass
-                cues.append({"char": sp["char"], "source": "prev", "conf": conf,
-                             "line": prev_idx + 1, "surface": sp["surface"]})
-            # a bare name at the end of the previous line
-            prev = lines[prev_idx].strip()
-            cand = resolve_speaker_chunk(re.split(r"[，,、；;：:。]", prev)[-1], table)
-            if cand:
-                cues.append({"char": cand[0], "source": "prev", "conf": cand[2] * 0.85,
-                             "line": prev_idx + 1, "surface": cand[1]})
+        # ── prev: the quote opens its paragraph, the speaker trails at the end
+        if ln == display["line_start"]:
+            prev_idx = idx - 1
+            if prev_idx >= 0 and lines[prev_idx].strip() and "「" not in lines[prev_idx]:
+                for sp in prose_by_line.get(prev_idx, []):
+                    if sp["kind"] != "prose_verb":
+                        continue
+                    cues.append({"char": sp["char"], "source": "prev",
+                                 "conf": sp["conf"] * 0.9,
+                                 "line": prev_idx + 1, "surface": sp["surface"]})
+                prev = lines[prev_idx].strip()
+                if not SPEECH_TAIL_VERB.search(prev):
+                    cand = _leading_name(prev, table, bound_first_clause=True)
+                    if cand:
+                        cues.append({"char": cand[0], "source": "prev",
+                                     "conf": cand[2] * 0.4,
+                                     "line": prev_idx + 1, "surface": cand[1]})
 
-        # next narrative unit (paragraph that opens with the speaker)
+        # ── next: the quote is the paragraph's last block, next paragraph opens with the speaker
+        ends_block = (
+            has_narration_after(lines, ln)
+            or ln == display["line_end"]
+        )
         nxt_idx = idx + 1
-        if nxt_idx < len(lines) and "「" not in lines[nxt_idx]:
-            for sp in prose_by_line.get(nxt_idx, []):
-                cues.append({"char": sp["char"], "source": "next",
-                             "conf": 0.5 if sp["kind"] == "prose_verb" else 0.55,
-                             "line": nxt_idx + 1, "surface": sp["surface"]})
+        if (
+            ends_block
+            and nxt_idx < len(lines)
+            and lines[nxt_idx].strip()
+            and "「" not in lines[nxt_idx]
+        ):
             nxt = lines[nxt_idx].strip()
-            head = re.split(r"[，,、；;：:。]", nxt)[0]
-            cand = resolve_speaker_chunk(head, table)
-            if cand:
-                cues.append({"char": cand[0], "source": "next", "conf": cand[2] * 0.8,
-                             "line": nxt_idx + 1, "surface": cand[1]})
+            hit = _leading_name(nxt, table, bound_first_clause=True)
+            if hit:
+                cues.append({"char": hit[0], "source": "next", "conf": hit[2] * 0.75,
+                             "line": nxt_idx + 1, "surface": hit[1]})
+            elif ln == display["line_end"]:
+                for sp in prose_by_line.get(nxt_idx, []):
+                    cues.append({"char": sp["char"], "source": "next",
+                                 "conf": sp["conf"] * 0.5,
+                                 "line": nxt_idx + 1, "surface": sp["surface"]})
 
-        out[rec["d"]] = {"cues": cues}
+        out[d] = {"cues": cues, "display_index": display["display_index"],
+                  "position_in_display": d - display["d_start"]}
 
-    # two adjacent quote lines: "「A」\n「B」" – the second is often the reply.
-    # Handled in the queue pass, not here.
     return out
+
+
+def has_narration_after(lines: list[str], line_no: int) -> bool:
+    """True when the same line carries prose after its last quote."""
+    text = lines[line_no - 1]
+    closer = text.rfind("」")
+    if closer < 0:
+        return False
+    return bool(text[closer + 1:].strip())
 
 
 # ─────────────────────────── run / queue ───────────────────────────

@@ -1,28 +1,29 @@
 # -*- coding: utf-8 -*-
 """Offline evaluation of the narrative-only cast-relation graph.
 
-Three measurements, each answerable without labels for *construction*:
+Everything in `relations.py` is built without touching a label.  This file is
+the only place that reads gold, and only to score.
 
-  Step 1  Cue coverage / precision
-          How often does the narration actually say who spoke?  Precision is
-          measured against gold *only at evaluation time*.
-
-  Step 1b Scene-participant prediction
-          Given a scene, does the relation graph recover the set of characters
-          who actually speak in it?  P/R against the gold speaker set.
-          This is the graph's information ceiling.
-
-  Step 2  Candidate-set coverage
-          For each quote, order the characters found in a ±k line narration
-          window (recency-ordered) and ask whether the gold speaker is inside
-          the top-K.  K=3/5/8 plus the "whole volume" baseline.
-          This is the hard ceiling of "A only has to discriminate".
+Three measurements
+------------------
+  cue       Coverage / precision of the *directly stated* attributions
+            ("the narration says X spoke").  This is the layer a downstream
+            caller may trust blindly.
+  scene     Does the relation graph recover the set of speakers of a scene?
+            P/R/F1 + exact-set rate.  This is the graph's information ceiling.
+  coverage  For quotes where the narration says nothing: is the truth at least
+            inside the candidate set (K = 3/5/8)?  Measured three ways:
+              window  : characters mentioned in a ±k line narration window
+              scene   : characters mentioned anywhere in the scene
+              graph   : scene participants ranked by relation weight + mention
+            Plus "on baseline errors": among the quotes the current best
+            annotator gets wrong, how often is the truth in the set at all?
 
 Usage
 -----
-    python annotator/relation_eval.py                  # vol 1-5, registry source
-    python annotator/relation_eval.py --name-source canonical
-    python annotator/relation_eval.py --volumes 3 4 5
+    python annotator/relation_eval.py
+    python annotator/relation_eval.py --name-source canonical --volumes 4 5
+    python annotator/relation_eval.py --out work/relation_eval.json
 """
 
 from __future__ import annotations
@@ -49,7 +50,6 @@ NARRATION = R.NARRATION
 
 
 def load_gold(volume: int) -> dict[int, str]:
-    """d -> final speaker.  ONLY called from the evaluation side."""
     path = WORK / f"vol{volume}" / "final_decisions.jsonl"
     out: dict[int, str] = {}
     for line in path.read_text(encoding="utf-8").splitlines():
@@ -63,7 +63,6 @@ def load_gold(volume: int) -> dict[int, str]:
 
 
 def load_baseline(volume: int, tag: str = "final") -> dict[int, str]:
-    """Current best annotator output (for the "discrimination headroom" table)."""
     path = ANN / "results" / f"baseline_vol{volume}_{tag}" / "raw_output.txt"
     if not path.exists():
         return {}
@@ -83,245 +82,275 @@ def is_scored(label: str) -> bool:
     return bool(label) and label not in NULL_SPEAKER and label != NARRATION
 
 
-# ─────────────────────────── step 1 ───────────────────────────
+# ─────────────────────────── scoring helpers ───────────────────────────
 
 
-def eval_cues(graph: dict, gold: dict[int, str]) -> dict:
-    """Precision / coverage of the narration cues as direct speaker evidence."""
-    cues = graph["cues"]
-    per_signal: dict[str, dict[str, int]] = defaultdict(lambda: {"n": 0, "hit": 0})
-    answered: set[int] = set()
-    hit_total = 0
-    n_total = 0
-    wrong_examples: list[dict] = []
-    for cue in cues:
-        if not cue["char"] or cue.get("role") == "addressee":
+def _prf(pred: set[str], truth: set[str]) -> tuple[int, int, int]:
+    return len(pred & truth), len(pred - truth), len(truth - pred)
+
+
+def eval_direct(graph: R.Graph, gold: dict[int, str]) -> dict:
+    """How good is the layer that says "the narration states X spoke"?"""
+    per_source: dict[str, dict] = defaultdict(lambda: {"n": 0, "hit": 0, "scored": 0})
+    wrong: list[dict] = []
+    for d, lab in graph.labels.items():
+        if not lab.direct:
             continue
-        sig = cue["signal"]
-        truth = gold.get(cue["d"], "")
-        per_signal[sig]["n"] += 1
-        if cue["char"] == truth:
-            per_signal[sig]["hit"] += 1
-            hit_total += 1
-        elif len(wrong_examples) < 12 and is_scored(truth):
-            wrong_examples.append({"d": cue["d"], "signal": sig, "pred": cue["char"], "gold": truth})
+        truth = gold.get(d, "")
+        row = per_source[lab.source]
+        row["n"] += 1
+        if lab.speaker == truth:
+            row["hit"] += 1
+        elif is_scored(truth) and len(wrong) < 15:
+            wrong.append({"d": d, "line": lab.line, "source": lab.source,
+                          "pred": lab.speaker, "gold": truth, "note": lab.note})
         if is_scored(truth):
-            n_total += 1
-        answered.add(cue["d"])
+            row["scored"] += 1
     scored_d = [d for d, s in gold.items() if is_scored(s)]
-    for sig, row in per_signal.items():
-        row["pct"] = round(100 * row["hit"] / max(1, row["n"]), 2)
+    direct_hit = sum(1 for d, lab in graph.labels.items()
+                     if lab.direct and lab.speaker == gold.get(d))
+    direct_n = sum(1 for d, lab in graph.labels.items() if lab.direct)
+    covered = [d for d in scored_d if d in graph.labels and graph.labels[d].direct]
     return {
-        "signals": dict(per_signal),
-        "cued_quotes": len(answered),
-        "quotes": len(gold),
+        "by_source": {k: {**v, "pct": round(100 * v["hit"] / max(1, v["n"]), 2)}
+                      for k, v in per_source.items()},
+        "direct_quotes": direct_n,
+        "direct_correct": direct_hit,
+        "direct_precision_pct": round(100 * direct_hit / max(1, direct_n), 2),
         "scored_quotes": len(scored_d),
-        "cue_coverage_pct": round(100 * len(answered) / max(1, len(gold)), 2),
-        "precision_pct": round(100 * hit_total / max(1, n_total), 2),
-        "wrong_examples": wrong_examples,
+        "direct_scored_coverage_pct": round(100 * len(covered) / max(1, len(scored_d)), 2),
+        "wrong_examples": wrong,
     }
 
 
-# ─────────────────────────── step 1b ───────────────────────────
+def eval_queue(graph: R.Graph, gold: dict[int, str]) -> dict:
+    rows = [(d, lab) for d, lab in graph.labels.items() if lab.source == "queue"]
+    hit = sum(1 for d, lab in rows if lab.speaker == gold.get(d))
+    return {
+        "queue_quotes": len(rows),
+        "queue_correct": hit,
+        "queue_precision_pct": round(100 * hit / max(1, len(rows)), 2),
+    }
 
 
-def eval_scene_participants(graph: dict, gold: dict[int, str]) -> dict:
-    """P/R of recovering the set of speaking characters per scene."""
+def eval_overall(graph: R.Graph, gold: dict[int, str], baseline: dict[int, str]) -> dict:
+    scored = [d for d, s in gold.items() if is_scored(s)]
+    pred = {d: lab.speaker for d, lab in graph.labels.items()}
+    hit = sum(1 for d in scored if pred.get(d) == gold[d])
+    covered = sum(1 for d in scored if d in pred)
+    base_scored = [d for d in scored if d in baseline]
+    base_hit = sum(1 for d in base_scored if baseline[d] == gold[d])
+    # "structural" score: treat 无人称 as out of scope for the graph
+    return {
+        "scored_quotes": len(scored),
+        "graph_covered": covered,
+        "graph_coverage_pct": round(100 * covered / max(1, len(scored)), 2),
+        "graph_accuracy_pct": round(100 * hit / max(1, len(scored)), 2),
+        "graph_accuracy_on_covered_pct": round(100 * hit / max(1, covered), 2),
+        "baseline_accuracy_pct": round(100 * base_hit / max(1, len(base_scored)), 2),
+        "baseline_quotes": len(base_scored),
+    }
+
+
+def eval_scene(graph: R.Graph, gold: dict[int, str]) -> dict:
     tp = fp = fn = 0
     exact = 0
-    scene_rows = []
-    for scene in graph["scenes"]:
+    rows = []
+    for scene in graph.scenes:
         pred = {p for p in scene["participants"] if p and p not in NULL_SPEAKER}
-        truth = {
-            gold[d]
-            for d in range(scene["d_start"], scene["d_end"] + 1)
-            if is_scored(gold.get(d, ""))
-        }
+        truth = {gold[d] for d in range(scene["d_start"], scene["d_end"] + 1)
+                 if is_scored(gold.get(d, ""))}
         if not truth:
             continue
-        tp += len(pred & truth)
-        fp += len(pred - truth)
-        fn += len(truth - pred)
+        a, b, c = _prf(pred, truth)
+        tp += a
+        fp += b
+        fn += c
         exact += int(pred == truth)
-        scene_rows.append(
-            {
-                "scene_id": scene["scene_id"],
-                "pred": sorted(pred),
-                "truth": sorted(truth),
-                "exact": pred == truth,
-            }
-        )
-    precision = tp / max(1, tp + fp)
-    recall = tp / max(1, tp + fn)
+        if len(rows) < 6:
+            rows.append({"scene_id": scene["scene_id"], "pred": sorted(pred),
+                         "truth": sorted(truth), "exact": pred == truth})
+    p = tp / max(1, tp + fp)
+    r = tp / max(1, tp + fn)
     return {
-        "scenes": len(scene_rows),
-        "precision": round(precision, 4),
-        "recall": round(recall, 4),
-        "f1": round(2 * precision * recall / max(1e-9, precision + recall), 4),
-        "exact_scenes": exact,
-        "exact_pct": round(100 * exact / max(1, len(scene_rows)), 2),
-        "examples": scene_rows[:8],
+        "scenes": len(graph.scenes),
+        "precision": round(p, 4),
+        "recall": round(r, 4),
+        "f1": round(2 * p * r / max(1e-9, p + r), 4),
+        "exact_pct": round(100 * exact / max(1, len(graph.scenes)), 2),
+        "examples": rows,
     }
 
 
-# ─────────────────────────── step 2 ───────────────────────────
+def candidate_sets(graph: R.Graph, lines: list[str], table: R.AliasTable) -> dict[str, dict[int, list[str]]]:
+    """Three candidate orderings per quote, all text-derived."""
+    by_line_quotes = defaultdict(list)
+    for rec in graph.recs:
+        by_line_quotes[rec["line"]].append(rec)
 
-
-def eval_candidate_coverage(
-    graph: dict,
-    recs: list[dict],
-    gold: dict[int, str],
-    lines: list[str],
-    table: R.AliasTable,
-    *,
-    baseline: dict[int, str] | None = None,
-    ks=(3, 5, 8),
-) -> dict:
-    """Top-K coverage of the gold speaker inside a recency-ordered window."""
-    mentions = R.mention_spans(lines, table)
-    bodies = R.body_cues(lines, table)
-    windows = R.nearby_candidates(recs, lines, mentions, bodies)
-    n_volume = len([c for c in graph["characters"]])
-
-    stats = {k: {"n": 0, "hit": 0} for k in ks}
-    stats["all"] = {"n": 0, "hit": 0}
-    rank_hist: Counter[int] = Counter()
-    no_window = 0
-
-    # Scene-prior variant: restrict to the scene's participants, recency order
     scene_of: dict[int, dict] = {}
-    for scene in graph["scenes"]:
+    for scene in graph.scenes:
         for d in range(scene["d_start"], scene["d_end"] + 1):
             scene_of[d] = scene
-    scene_stats = {k: {"n": 0, "hit": 0} for k in ks}
 
-    # Baseline-corrected headroom: on quotes the current annotator gets wrong,
-    # how often is the truth inside the candidate set at all?
-    err_stats = {k: {"n": 0, "hit": 0} for k in ks}
+    def window(rec: dict, before: int = 3, after: int = 2) -> list[str]:
+        order: list[str] = []
+        for step in range(1, before + 1):
+            probe = rec["line"] - step
+            if probe < 1:
+                break
+            if step > 1 and by_line_quotes.get(probe):
+                break
+            for _, _, label, _ in table.find(lines[probe - 1]):
+                if label not in order:
+                    order.append(label)
+        for step in range(1, after + 1):
+            probe = rec["line"] + step
+            if probe > len(lines):
+                break
+            if step > 1 and by_line_quotes.get(probe):
+                break
+            for _, _, label, _ in table.find(lines[probe - 1]):
+                if label not in order:
+                    order.append(label)
+        return order
 
-    for rec in recs:
+    out: dict[str, dict[int, list[str]]] = {"window": {}, "scene": {}, "graph": {}}
+    for rec in graph.recs:
         d = rec["d"]
-        truth = gold.get(d, "")
-        if not is_scored(truth):
-            continue
-        ordered = R.ordered_candidates(windows[d])
-        if not ordered:
-            no_window += 1
-        if truth in ordered:
-            rank_hist[ordered.index(truth) + 1] += 1
-        for k in list(ks) + ["all"]:
-            stats[k]["n"] += 1
-            if k == "all":
-                ok = truth in ordered
-            else:
-                ok = truth in ordered[:k]
-            if ok:
-                stats[k]["hit"] += 1
+        win = window(rec)
+        out["window"][d] = win
         scene = scene_of.get(d)
-        if scene:
-            scene_order = [p for p in scene["participants"] if p]
-            scene_order.sort(key=lambda p: (0 if p in windows[d].before else 1, ordered.index(p) if p in ordered else 99))
-            for k in ks:
-                scene_stats[k]["n"] += 1
-                if truth in scene_order[:k]:
-                    scene_stats[k]["hit"] += 1
-        if baseline:
-            pred = baseline.get(d, "")
-            if pred != truth:
-                for k in ks:
-                    err_stats[k]["n"] += 1
-                    if truth in ordered[:k]:
-                        err_stats[k]["hit"] += 1
+        parts = [p for p in (scene["participants"] if scene else []) if p]
+        out["scene"][d] = parts
+        # graph order: same-scene participants ranked by (in-window, weight, count)
+        weighted = []
+        for idx, name in enumerate(parts):
+            weight = 0.0
+            if win:
+                for other in win:
+                    weight = max(weight, graph.relations.get(other, {}).get(name, 0.0))
+            weighted.append((name, (0 if name in win else 1), -weight, idx))
+        weighted.sort(key=lambda x: x[1:])
+        out["graph"][d] = [w[0] for w in weighted]
+    return out
 
-    def pct(row: dict) -> float:
-        return round(100 * row["hit"] / max(1, row["n"]), 2)
 
-    return {
-        "volume_characters": n_volume,
-        "scored_quotes": stats[ks[0]]["n"],
-        "empty_window": no_window,
-        "coverage": {str(k): {"n": stats[k]["n"], "hit": stats[k]["hit"], "pct": pct(stats[k])}
-                     for k in list(ks) + ["all"]},
-        "scene_restricted": {str(k): {"n": scene_stats[k]["n"], "hit": scene_stats[k]["hit"],
-                                      "pct": pct(scene_stats[k])} for k in ks},
-        "on_baseline_errors": {str(k): {"n": err_stats[k]["n"], "hit": err_stats[k]["hit"],
-                                        "pct": pct(err_stats[k])} for k in ks},
-        "rank_histogram": dict(sorted(rank_hist.items())[:10]),
-        "avg_window_size": round(
-            sum(len(R.ordered_candidates(windows[r["d"]])) for r in recs) / max(1, len(recs)), 2),
-    }
+def eval_coverage(
+    graph: R.Graph,
+    cands: dict[str, dict[int, list[str]]],
+    gold: dict[int, str],
+    baseline: dict[int, str],
+    ks=(3, 5, 8),
+) -> dict:
+    scored = [d for d, s in gold.items() if is_scored(s)]
+    result: dict = {"volume_characters": len(graph["characters"]) if isinstance(graph, dict)
+                    else len(graph.characters), "scored_quotes": len(scored)}
+    for mode, per_d in cands.items():
+        rows = {}
+        for k in ks:
+            hit = sum(1 for d in scored if gold[d] in per_d.get(d, [])[:k])
+            rows[str(k)] = {"hit": hit, "n": len(scored), "pct": round(100 * hit / max(1, len(scored)), 2)}
+        rows["all"] = {
+            "hit": sum(1 for d in scored if gold[d] in per_d.get(d, [])),
+            "n": len(scored),
+            "pct": round(100 * sum(1 for d in scored if gold[d] in per_d.get(d, [])) / max(1, len(scored)), 2),
+        }
+        result[mode] = rows
+    # headroom on the quotes the baseline gets wrong
+    errs = [d for d in scored if d in baseline and baseline[d] != gold[d]]
+    head = {}
+    for mode, per_d in cands.items():
+        head[mode] = {
+            str(k): {
+                "hit": sum(1 for d in errs if gold[d] in per_d.get(d, [])[:k]),
+                "n": len(errs),
+                "pct": round(100 * sum(1 for d in errs if gold[d] in per_d.get(d, [])[:k]) / max(1, len(errs)), 2),
+            }
+            for k in ks
+        }
+    result["on_baseline_errors"] = head
+    result["baseline_error_quotes"] = len(errs)
+    result["avg_window_size"] = round(
+        sum(len(v) for v in cands["window"].values()) / max(1, len(cands["window"])), 2)
+    return result
 
 
 # ─────────────────────────── driver ───────────────────────────
 
 
-def run(volumes: list[int], name_source: str, before: int, after: int, tag: str) -> dict:
-    report: dict = {"name_source": name_source, "window": [before, after], "volumes": {}}
-    agg = {"cov": defaultdict(lambda: {"n": 0, "hit": 0}),
-           "scene": defaultdict(lambda: {"n": 0, "hit": 0}),
-           "err": defaultdict(lambda: {"n": 0, "hit": 0}),
-           "cues": Counter(), "cue_hit": Counter(), "cue_n": Counter()}
+def run(volumes: list[int], name_source: str, tag: str) -> dict:
+    report: dict = {"name_source": name_source, "volumes": {}}
+    agg_cov: dict[str, dict[str, dict[str, int]]] = defaultdict(
+        lambda: defaultdict(lambda: {"hit": 0, "n": 0})
+    )
+    agg_head: dict[str, dict[str, dict[str, int]]] = defaultdict(
+        lambda: defaultdict(lambda: {"hit": 0, "n": 0})
+    )
+    agg_src = defaultdict(lambda: {"n": 0, "hit": 0})
     for v in volumes:
-        graph = R.build_relation_graph(
-            v, name_source=name_source, before_lines=before, after_lines=after
-        )
-        # graph primitives recomputed here so evaluation stays a pure consumer
-        lines = (ROOT / "data" / ("novel.txt" if v == 1 else f"volume{v}/novel.txt")
-                 ).read_text(encoding="utf-8-sig").splitlines()
+        graph = R.build(v, name_source=name_source)
+        lines = R.read_novel(v)
         table = R.load_aliases(v, name_source)
-        recs = R.quote_occurrences(lines)
         gold = load_gold(v)
         baseline = load_baseline(v, tag)
 
-        cue_eval = eval_cues(graph, gold)
-        scene_eval = eval_scene_participants(graph, gold)
-        cov_eval = eval_candidate_coverage(
-            graph, recs, gold, lines, table, baseline=baseline
-        )
+        direct = eval_direct(graph, gold)
+        queue = eval_queue(graph, gold)
+        overall = eval_overall(graph, gold, baseline)
+        scene = eval_scene(graph, gold)
+        cands = candidate_sets(graph, lines, table)
+        coverage = eval_coverage(graph, cands, gold, baseline)
+
         report["volumes"][v] = {
             "graph": {
-                "characters": len(graph["characters"]),
-                "scenes": len(graph["scenes"]),
-                "cue_stats": graph["cue_stats"],
+                "characters": len(graph.characters),
+                "scenes": len(graph.scenes),
+                "source_stats": dict(graph.source_stats),
+                "cue_stats": dict(graph.cue_stats),
                 "top_relations": {
-                    a: list(b.items())[:5] for a, b in list(graph["relations"].items())[:6]
+                    a: list(b.items())[:5] for a, b in list(graph.relations.items())[:8]
                 },
             },
-            "cue": cue_eval,
-            "scene_participants": scene_eval,
-            "coverage": cov_eval,
+            "direct": direct,
+            "queue": queue,
+            "overall": overall,
+            "scene": scene,
+            "coverage": coverage,
         }
-        for k, row in cov_eval["coverage"].items():
-            agg["cov"][k]["n"] += row["n"]
-            agg["cov"][k]["hit"] += row["hit"]
-        for k, row in cov_eval["scene_restricted"].items():
-            agg["scene"][k]["n"] += row["n"]
-            agg["scene"][k]["hit"] += row["hit"]
-        for k, row in cov_eval["on_baseline_errors"].items():
-            agg["err"][k]["n"] += row["n"]
-            agg["err"][k]["hit"] += row["hit"]
-        for sig, row in cue_eval["signals"].items():
-            agg["cue_n"][sig] += row["n"]
-            agg["cue_hit"][sig] += row["hit"]
+        for mode, rows in coverage.items():
+            if not isinstance(rows, dict) or mode == "on_baseline_errors":
+                continue
+            for k, row in rows.items():
+                if isinstance(row, dict) and "hit" in row:
+                    agg_cov[mode][k]["hit"] += row["hit"]
+                    agg_cov[mode][k]["n"] += row["n"]
+        for mode, rows in coverage["on_baseline_errors"].items():
+            for k, row in rows.items():
+                agg_head[mode][k]["hit"] += row["hit"]
+                agg_head[mode][k]["n"] += row["n"]
+        for sig, row in direct["by_source"].items():
+            agg_src[sig]["n"] += row["n"]
+            agg_src[sig]["hit"] += row["hit"]
         print(
-            f"vol{v}: cues={graph['cue_stats']} cueP={cue_eval['precision_pct']}% "
-            f"sceneF1={scene_eval['f1']} cov@3={cov_eval['coverage']['3']['pct']}% "
-            f"cov@5={cov_eval['coverage']['5']['pct']}% cov@8={cov_eval['coverage']['8']['pct']}%",
+            f"vol{v}: direct cov={direct['direct_scored_coverage_pct']}% "
+            f"P={direct['direct_precision_pct']}% | graph acc={overall['graph_accuracy_pct']}% "
+            f"(base {overall['baseline_accuracy_pct']}%) | sceneF1={scene['f1']} | "
+            f"cov@3/5/8 scene={coverage['scene']['3']['pct']}/{coverage['scene']['5']['pct']}/"
+            f"{coverage['scene']['8']['pct']} window={coverage['window']['3']['pct']}/"
+            f"{coverage['window']['5']['pct']}/{coverage['window']['8']['pct']}",
             flush=True,
         )
 
-    def _pct(row: dict) -> float:
+    def pct(row: dict) -> float:
         return round(100 * row["hit"] / max(1, row["n"]), 2)
 
     report["aggregate"] = {
-        "coverage": {k: {"n": v["n"], "hit": v["hit"], "pct": _pct(v)} for k, v in agg["cov"].items()},
-        "scene_restricted": {k: {"n": v["n"], "hit": v["hit"], "pct": _pct(v)} for k, v in agg["scene"].items()},
-        "on_baseline_errors": {k: {"n": v["n"], "hit": v["hit"], "pct": _pct(v)} for k, v in agg["err"].items()},
-        "cue_precision": {
-            sig: {"n": agg["cue_n"][sig], "hit": agg["cue_hit"][sig],
-                  "pct": round(100 * agg["cue_hit"][sig] / max(1, agg["cue_n"][sig]), 2)}
-            for sig in sorted(agg["cue_n"])
-        },
+        "coverage": {m: {k: {"hit": v["hit"], "n": v["n"], "pct": pct(v)} for k, v in rows.items()}
+                     for m, rows in agg_cov.items()},
+        "on_baseline_errors": {m: {k: {"hit": v["hit"], "n": v["n"], "pct": pct(v)} for k, v in rows.items()}
+                               for m, rows in agg_head.items()},
+        "direct_precision": {s: {"n": v["n"], "hit": v["hit"], "pct": pct(v)} for s, v in agg_src.items()},
     }
     return report
 
@@ -330,17 +359,14 @@ def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--volumes", nargs="*", type=int, default=[1, 2, 3, 4, 5])
     ap.add_argument("--name-source", default="registry", choices=list(R.NAME_SOURCES))
-    ap.add_argument("--before", type=int, default=3)
-    ap.add_argument("--after", type=int, default=2)
     ap.add_argument("--tag", default="final")
     ap.add_argument("--out", default="")
     args = ap.parse_args()
-    report = run(args.volumes, args.name_source, args.before, args.after, args.tag)
-    text = json.dumps(report, ensure_ascii=False, indent=1)
+    report = run(args.volumes, args.name_source, args.tag)
     if args.out:
         out = Path(args.out)
         out.parent.mkdir(parents=True, exist_ok=True)
-        out.write_text(text, encoding="utf-8")
+        out.write_text(json.dumps(report, ensure_ascii=False, indent=1), encoding="utf-8")
         print(f"\nwrote {out}")
     print(json.dumps(report["aggregate"], ensure_ascii=False, indent=1))
 
