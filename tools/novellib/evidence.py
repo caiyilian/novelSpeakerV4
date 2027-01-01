@@ -49,6 +49,9 @@ class Domain:
     negative_ok_evidence: tuple[str, ...] = ()
     # 神态字幕关键词：引号含这些 + 证据点名主体 → 必须归主体
     caption_hints: tuple[str, ...] = ()
+    # 这些证据类型**要求证据里真的含动作动词**（V7）。
+    # 一环实测的坑：模型可以随便贴「旁白吞并」来免疫 V2，因为该标签被当作"支持是对话"。
+    evidence_requires_verb: tuple[str, ...] = ()
 
     def is_negative(self, label: str) -> bool:
         return (label or "").strip() in self.negative_labels
@@ -58,11 +61,18 @@ DIALOGUE_DOMAIN = Domain(
     name="dialogue",  # 二环：判断这句是谁说的 / 还是无人称
     evidence_types=("发声动作", "心想", "引用非对话", "环境声", "无直接证据"),
     negative_labels=("无人称引语", "非人物", "非人物发声"),
+    # 动词表由一环（novel_correct_v2）实测回灌：12 → 43。
+    # V2 全靠这张表，缺一个词就拦不住 —— 一环实测「开口/接着说/央求」等都会漏。
     agent_verbs=("说道", "说", "道", "问道", "问", "回答", "答道", "答", "嘀咕",
-                 "喃喃", "喊", "叫", "嚷", "嘟囔", "开口", "接着说", "插嘴",
-                 "低声", "轻声", "怒吼", "感叹"),
+                 "喃喃", "喊", "叫", "嚷", "嘟囔", "开口", "接着说", "继续说",
+                 "插嘴", "低声", "轻声", "怒吼", "感叹", "反问", "应道", "自语",
+                 "吩咐", "命令", "央求", "强调", "补充", "解释", "宣布", "低语",
+                 "耳语", "喊道", "叫道", "抗议", "笑着说", "点头说", "摇头说",
+                 "叹道", "骂道", "喝道"),
     meta_markers=("这句", "这两个字", "这个称呼", "所谓", "名为", "形容",
-                  "说法", "写着", "称作", "叫做"),
+                  "说法", "写着", "称作", "叫做",
+                  # 一环实测：第1卷有「（注：指非正统的宗教派别）」，是注释不是对话
+                  "注：", "译注", "原注", "注)", "（注"),
     onomatopoeia=("叩", "咚", "啪", "唰", "砰", "哗", "沙", "咕", "呼啊", "嗷呜",
                   "呜", "啊", "咦", "嗯", "唔", "哈", "呵", "唉", "哎呀", "哇",
                   "啪嗒", "咔嚓", "咻", "锵", "叮", "当", "轰", "嗒", "滋", "嘶",
@@ -77,12 +87,16 @@ BRACKET_DOMAIN = Domain(
     name="bracket",
     evidence_types=("显式引述", "直接对白", "旁白吞并", "非对话", "无证据"),
     negative_labels=("非对话",),
-    agent_verbs=("说", "道", "念", "喊", "叫", "问", "答", "写道", "注明",
-                 "标注", "题为", "名为"),
-    meta_markers=("所谓", "写道", "注明", "名为", "题为", "简称", "又称"),
+    # 与二环共用一张动词表（一环验证过 12 个不够，会漏拦）
+    agent_verbs=DIALOGUE_DOMAIN.agent_verbs,
+    meta_markers=("所谓", "写道", "注明", "名为", "题为", "简称", "又称",
+                  "注：", "译注", "原注", "（注"),
     onomatopoeia=DIALOGUE_DOMAIN.onomatopoeia,
     sentence_hints=DIALOGUE_DOMAIN.sentence_hints,
     negative_ok_evidence=("非对话", "无证据"),
+    # V7：这两个标签必须真的引用到叙述动作。否则模型可以随便贴「旁白吞并」
+    # 来免疫 V2（它被当作"支持是对话"），等于给任何台词一个免检通道。
+    evidence_requires_verb=("显式引述", "旁白吞并"),
 )
 
 
@@ -176,6 +190,19 @@ class Verifier:
         # V6 判了具体主体，但证据是"无证据" → 不可采信
         if (not negative) and ev in ("无直接证据", "无证据"):
             return Verdict(False, f"给了「{lab}」却无直接证据，不可采信", "V6")
+
+        # V7 某些证据类型必须真的引用到动作动词，否则是空贴标签
+        #
+        # 坑：单字动词（道/说/问/答/喊/叫/嚷）在中文里大量出现在非说话语境
+        # （不知道 / 味道 / 问题 / 答案 / 叫做 / 喊价）。裸 in 检查会误判 ——
+        # 实测「「我不知道耶。」」因为含「知道」而被当成"有动作动词"。
+        # 因此：双字以上动词可直接匹配；单字动词必须靠「主体名+动词」约束。
+        if ev in d.evidence_requires_verb:
+            strong = any(len(v) >= 2 and v in sp for v in d.agent_verbs)
+            if not strong and not self._name_plus_verb(sp):
+                return Verdict(False,
+                               f"标为「{ev}」但证据里没有可靠的动作动词"
+                               f"（单字动词须带主体名）", "V7")
 
         return Verdict(True, "", "")
 

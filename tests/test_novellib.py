@@ -190,6 +190,33 @@ def test_bracket_domain() -> None:
     check("一环：合法对白 → 通过", r2.accept, r2.reason)
 
 
+def test_v7_empty_label_immune() -> None:
+    """V7：不许用「旁白吞并」空贴标签来免疫 V2。
+
+    一环实测的坑：该标签被当作"支持是对话"，任何台词贴上去就免检。
+    """
+    v = evidence.Verifier(evidence.BRACKET_DOMAIN, ["罗伦斯", "赫萝"])
+    t = "罗伦斯假装想了想，回答说「我不知道耶。」"
+    r = v.verify("直接对白", "旁白吞并", "「我不知道耶。」", t)
+    check("V7 拒绝无动作词的「旁白吞并」", not r.accept, f"{r.rule} {r.reason}")
+    r2 = v.verify("直接对白", "旁白吞并", "罗伦斯假装想了想，回答说", t)
+    check("V7 通过真含动作词的「旁白吞并」", r2.accept, r2.reason)
+
+
+def test_v7_single_char_verb_trap() -> None:
+    """单字动词陷阱：中文里「道」大量出现在"知道/味道"，「问」在"问题"。
+
+    裸 in 检查会把这些当成说话动词。实测「「我不知道耶。」」曾被误判为"有动作动词"。
+    """
+    v = evidence.Verifier(evidence.BRACKET_DOMAIN, ["罗伦斯"])
+    t = "罗伦斯回答说「我不知道耶。」"
+    r = v.verify("直接对白", "显式引述", "「我不知道耶。」", t)
+    check("单字「道」不因「知道」而误判", not r.accept, f"{r.rule} {r.reason}")
+    # 双字动词可直接匹配
+    r2 = v.verify("直接对白", "显式引述", "回答说", t)
+    check("双字「回答」正常匹配", r2.accept, r2.reason)
+
+
 def test_parse_evidence_line() -> None:
     got = evidence.parse_evidence_line(["D1", "无人称引语", "环境声", "「叩」的"])
     check("四段解析", got == ("D1", "无人称引语", "环境声", "「叩」的"), str(got))
@@ -203,7 +230,8 @@ def main() -> None:
         test_parse_pipe_lines, test_evidence_v2, test_evidence_v1,
         test_evidence_v2b_caption, test_evidence_v4_fake, test_evidence_v5_enum,
         test_evidence_v6_no_support, test_evidence_accepts_legit,
-        test_bracket_domain, test_parse_evidence_line,
+        test_bracket_domain, test_v7_empty_label_immune,
+        test_v7_single_char_verb_trap, test_parse_evidence_line,
     ):
         fn()
     print()
