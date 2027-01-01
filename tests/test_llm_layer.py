@@ -68,6 +68,43 @@ def test_truncation_check() -> None:
           L.check_no_truncation("x", {"_finish_reason": "length"}) is not None)
     check("finish=stop → 通过",
           L.check_no_truncation("x", {"_finish_reason": "stop"}) is None)
+    # 历史漏检：completion 恰好等于 max_tokens，网关不回 finish=length
+    check("completion == max_tokens → 判定触顶",
+          L.check_no_truncation("x", {"_finish_reason": "stop",
+                                      "completion_tokens": 30000,
+                                      "_max_tokens": 30000}) is not None)
+    check("completion 略小于 max_tokens → 通过",
+          L.check_no_truncation("x", {"_finish_reason": "stop",
+                                      "completion_tokens": 29999,
+                                      "_max_tokens": 30000}) is None)
+
+
+def test_empty_output_check() -> None:
+    fn = L.check_not_empty()
+    check("空字符串 → 拒绝", fn("") is not None)
+    check("纯空白 → 拒绝", fn("  \n\t ") is not None)
+    check("有内容 → 通过", fn("D1|罗伦斯") is None)
+
+
+def test_call_tail_guard() -> None:
+    """call() 必须无条件拦截触顶，即使调用方没传 self_check。"""
+    orig = L.chat
+
+    def fake_chat(model, messages, **kw):
+        return "x" * 100, {"prompt_tokens": 10, "completion_tokens": 99,
+                           "_finish_reason": "stop"}
+
+    L.chat = fake_chat
+    try:
+        # max_tokens=99，completion=99 → 应抛
+        try:
+            L.call("m", [{"role": "user", "content": "x"}], max_tokens=99,
+                   tag="t", use_cache=False)
+            check("触顶应抛错（即使没传 self_check）", False)
+        except ValueError as exc:
+            check("触顶应抛错（即使没传 self_check）", "触顶" in str(exc), str(exc))
+    finally:
+        L.chat = orig
 
 
 def test_rate_limiter() -> None:
@@ -134,6 +171,8 @@ def main() -> None:
     test_cache_roundtrip()
     test_self_check_rejects()
     test_truncation_check()
+    test_empty_output_check()
+    test_call_tail_guard()
     test_rate_limiter()
     test_structured_repair_shape()
     test_structured_gives_up()

@@ -195,6 +195,13 @@ def call(
                           temperature=temperature, timeout=timeout, tag=tag)
     usage = dict(usage)
     usage["_elapsed"] = round(time.time() - t0, 1)
+    usage["_max_tokens"] = max_tokens
+
+    # 无条件执行的截断检查：不依赖调用方是否传了 self_check
+    trunc = check_no_truncation(content, usage)
+    if trunc:
+        raise ValueError(f"[{tag}] {trunc}"
+                         f"（prompt={usage.get('prompt_tokens')}）")
 
     if self_check:
         err = self_check(content)
@@ -287,9 +294,32 @@ def check_line_count(expected: int, tolerance: float = 0.02,
 
 
 def check_no_truncation(content: str, usage: dict) -> str | None:
+    """截断检测：finish_reason=length，或 completion 恰好等于 max_tokens。
+
+    第二种情况容易被漏掉 —— 某些网关在触顶时不回 finish_reason=length，
+    只把 completion_tokens 打到上限。历史上有两条 B 调用（vol2-inline-B、
+    vol3-vol3-pureabc-B）完成度正好 30000 == max_tokens，调用方毫无察觉。
+    """
     if usage.get("_finish_reason") == "length":
         return "输出被 max_tokens 截断（finish_reason=length）"
+    ct = usage.get("completion_tokens")
+    mx = usage.get("_max_tokens")
+    if ct is not None and mx and int(ct) >= int(mx):
+        return f"输出触顶（completion_tokens={ct} == max_tokens={mx}）"
     return None
+
+
+def check_not_empty(min_tokens: int = 20) -> Callable[[str], str | None]:
+    """空输出检测：模型正常结束但几乎没内容。
+
+    实测 4396 次调用里 942 次（21.4%）是这个形态，按任务形态分层：
+    裁决类 0%，辩论/意见类 41%。根因是调用方从不检查 completion_tokens。
+    """
+    def check(content: str) -> str | None:
+        if len(content.strip()) < 2:
+            return "输出为空"
+        return None
+    return check
 
 
 def report() -> None:

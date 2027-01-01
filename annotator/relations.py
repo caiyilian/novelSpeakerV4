@@ -285,6 +285,18 @@ def _score_clause(
             if len(residue) <= 12:
                 return label, surface, 0.90 if surface == label else 0.75
     hit = _longest_suffix_name(clause, table)
+    if not hit:
+        # Name at the head of the clause but not as the terminal word:
+        #   "罗伦斯朝…的农夫打招呼"  (subject, object of the verb = someone else)
+        for pos, end, label, surface in table.find(clause):
+            if pos > 2 or clause[end:].endswith("的"):
+                continue
+            if len(clause) - end > 16:
+                continue
+            residue = clause[end:]
+            penalty = -1.0 if re.search(r"(?:朝|向|把|被|给|让|对|跟|和|与|在|从)", residue) else 0.0
+            conf = max(0.25, 0.7 + penalty)
+            return label, surface, conf
     if hit:
         label, surface = hit
         score = 3.0
@@ -427,7 +439,8 @@ def attribute_prose(units: list[dict], table: AliasTable) -> list[dict]:
             found.append(
                 {"char": cand[0], "surface": cand[1],
                  "conf": 0.75 if is_named else 0.5,
-                 "kind": "prose_verb", "pos": text.find(sentence)}
+                 "kind": "prose_verb", "pos": text.find(sentence),
+                 "colon": sentence.rstrip().endswith(("：", ":"))}
             )
 
         if not found:
@@ -488,15 +501,37 @@ def split_displays(lines: list[str], recs: list[dict]) -> list[dict]:
 def _leading_name(
     text: str, table: AliasTable, *, bound_first_clause: bool = False
 ) -> tuple[str, str, float] | None:
-    """Speaker when the paragraph *starts* with a name / subject noun."""
+    """Speaker when the paragraph *starts* with the speaking subject.
+
+    The name must be the paragraph's subject: it is either the first clause,
+    or it sits inside the first clause right before a speech verb
+    ("女孩把狼嚎余音慢慢收回闭起的口中，压低下腭微笑着说").  A name that starts
+    the paragraph but is the *object* of the sentence is rejected, and clause #0
+    is not enough to prove subjecthood ("罗伦斯一边说，一边转向货台" opens the
+    next narrator action, not the quote).
+    """
     head = text.strip()
+    if not head:
+        return None
+    clauses = re.split(r"[，,、；;：:。！？!?…]", head)
     if bound_first_clause:
-        head = re.split(r"[，,、；;：:。！？!?…]", head)[0]
-    cand = resolve_speaker_chunk(head, table)
+        cand = resolve_speaker_chunk(clauses[0], table)
+        if cand:
+            return cand
+        return None
+    # subject inside the first clause, before a speech verb
+    first_clause = clauses[0]
+    if SPEECH_TAIL_VERB.search(first_clause):
+        cand = resolve_speaker_chunk(first_clause, table)
+        if cand:
+            return cand
+    cand = resolve_speaker_chunk(first_clause, table)
     if cand:
         return cand
-    # "女孩的回答让罗伦斯感到意外" → the reply belongs to 女孩
-    m = re.match(r"^\s*(?P<n>[\u4e00-\u9fff]{1,6}?)(?:的回答|的发言|的声音|的话|问道|答道)", head)
+    # "女孩的回答让罗伦斯感到意外" / "女孩的声音..."
+    m = re.match(
+        r"^\s*(?P<n>[\u4e00-\u9fff]{1,6}?)(?:的回答|的发言|的声音|的话|的疑问|的嘟囔)", head
+    )
     if m:
         hit = _longest_suffix_name(m.group("n"), table)
         if hit:
@@ -505,6 +540,24 @@ def _leading_name(
         if m2:
             return m2.group(0), m2.group(0), 0.45
     return None
+
+
+def _opens_with_speaker(text: str, table: AliasTable) -> bool:
+    """Does this paragraph begin by naming whoever is acting/speaking?
+
+    Used to decide whether a preceding paragraph can attribute the *following*
+    quote.  Paragraphs that open with an action that merely *mentions* a name
+    ("罗伦斯一边说，一边转向货台") hand the turn to the other party.
+    """
+    head = text.strip()
+    if not head:
+        return False
+    first = re.split(r"[，,、；;：:。！？!?…]", head)[0]
+    for pos, end, label, surface in table.find(first):
+        if pos > 2:
+            return False
+        return True
+    return False
 
 
 def quote_cues(
@@ -572,23 +625,21 @@ def quote_cues(
                     cues.append({"char": cand[0], "source": "left", "conf": cand[2] * 0.9,
                                  "line": ln, "surface": cand[1]})
 
-        # ── prev: the quote opens its paragraph, the speaker trails at the end
+        # ── prev: the quote continues the previous paragraph.  Trust only a
+        #    *speech-verb* sentence, and only when its subject matches
+        #    "…开口说：".  Action paragraphs that merely name someone
+        #    ("罗伦斯朝…的农夫打招呼") hand the turn to the other party.
         if ln == display["line_start"]:
             prev_idx = idx - 1
             if prev_idx >= 0 and lines[prev_idx].strip() and "「" not in lines[prev_idx]:
                 for sp in prose_by_line.get(prev_idx, []):
                     if sp["kind"] != "prose_verb":
                         continue
+                    if not sp.get("colon"):
+                        continue
                     cues.append({"char": sp["char"], "source": "prev",
                                  "conf": sp["conf"] * 0.9,
                                  "line": prev_idx + 1, "surface": sp["surface"]})
-                prev = lines[prev_idx].strip()
-                if not SPEECH_TAIL_VERB.search(prev):
-                    cand = _leading_name(prev, table, bound_first_clause=True)
-                    if cand:
-                        cues.append({"char": cand[0], "source": "prev",
-                                     "conf": cand[2] * 0.4,
-                                     "line": prev_idx + 1, "surface": cand[1]})
 
         # ── next: the quote is the paragraph's last block, next paragraph opens with the speaker
         ends_block = (
@@ -605,12 +656,15 @@ def quote_cues(
             nxt = lines[nxt_idx].strip()
             hit = _leading_name(nxt, table, bound_first_clause=True)
             if hit:
-                cues.append({"char": hit[0], "source": "next", "conf": hit[2] * 0.75,
+                cues.append({"char": hit[0], "source": "next", "conf": hit[2] * 0.8,
                              "line": nxt_idx + 1, "surface": hit[1]})
             elif ln == display["line_end"]:
+                # "赫萝说完后，缓慢地把..." — a speech verb inside clause #0
                 for sp in prose_by_line.get(nxt_idx, []):
+                    if sp["kind"] != "prose_verb":
+                        continue
                     cues.append({"char": sp["char"], "source": "next",
-                                 "conf": sp["conf"] * 0.5,
+                                 "conf": sp["conf"] * 0.55,
                                  "line": nxt_idx + 1, "surface": sp["surface"]})
 
         out[d] = {"cues": cues, "display_index": display["display_index"],
@@ -650,48 +704,65 @@ def build_runs(recs: list[dict], lines: list[str], max_narration: int = 2) -> li
 
 
 def queue_pass(
-    recs: list[dict], labels: dict[int, Label], runs: list[list[int]], table: AliasTable
+    recs: list[dict],
+    labels: dict[int, Label],
+    displays: list[dict],
+    table: AliasTable,
+    *,
+    allow_new_pair: bool = False,
 ) -> int:
-    """ABAB exchange prior.
+    """Alternate inside a *display*.
 
-    Within a run, the direct cues give the two participants and their phases.
-    Bare quotes in between take the alternating label.  Only applied when the
-    run really is two-party (>=2 direct cues, exactly 2 distinct speakers).
-    Returns how many labels were filled.
+    A display is a block of back-to-back quote lines with no narration in
+    between; inside it the text names nobody, so alternation is the only
+    available model.  Two participants come from:
+      * the direct cues at the display's edges (default), or
+      * (``allow_new_pair``) the two most recent distinct speakers in the last
+        6 turns — the usual case for a long two-person exchange whose opening
+        lines were a bare display ("「喂！」「…」").
+    The phase is voted by the direct cues; a clear majority is required, and a
+    display longer than ``MAX_ALTERNATION`` turns is skipped (long monologues).
     """
     filled = 0
-    for run in runs:
-        direct = {d: labels[d] for d in run if d in labels and labels[d].direct}
-        speakers = {lab.speaker for lab in direct.values()}
-        if len(speakers) != 2 or len(direct) < 2:
+    recent: list[str] = []
+    for display in displays:
+        ds = list(range(display["d_start"], display["d_end"] + 1))
+        if len(ds) < 2:
             continue
-        a, b = sorted(speakers)
-        # infer the phase from each direct cue using its position in the run
+        direct = {d: labels[d] for d in ds if d in labels and labels[d].direct}
+        a = b = None
+        if allow_new_pair:
+            pool = list(recent[-6:])
+            if len(set(pool)) >= 2:
+                ordered = [p for p in dict.fromkeys(pool)]
+                a, b = ordered[0], ordered[1]
+        if a is None:
+            speakers = list(dict.fromkeys(lab.speaker for lab in direct.values()))
+            if len(speakers) != 2 or len(direct) < 2:
+                continue
+            a, b = sorted(speakers)
         votes = Counter()
-        for position, d in enumerate(run):
+        for position, d in enumerate(ds):
             lab = direct.get(d)
             if not lab:
                 continue
-            expect_a = (position % 2 == 0)
-            if (lab.speaker == a) == expect_a:
-                votes[0] += 1
-            else:
-                votes[1] += 1
-        if not votes:
-            continue
-        phase = votes.most_common(1)[0][0]
-        # require a clear majority, otherwise the alternation model is a guess
-        total = sum(votes.values())
-        if votes.most_common(1)[0][1] < 0.75 * total:
-            continue
-        for position, d in enumerate(run):
-            if d in direct:
+            expect_a = position % 2 == 0
+            votes[0 if (lab.speaker == a) == expect_a else 1] += 1
+        if votes:
+            total = sum(votes.values())
+            winner, wn = votes.most_common(1)[0]
+            if wn < 0.75 * total:
                 continue
+            phase = winner
+        elif allow_new_pair:
+            phase = 0
+        else:
+            continue
+        for position, d in enumerate(ds):
             speaker = a if (position % 2 == 0) == (phase == 0) else b
-            base = labels.get(d)
-            if base and base.speaker and base.confidence >= 0.6:
+            if d in direct:
+                recent.append(direct[d].speaker)
                 continue
-            evidence = min(direct.values(), key=lambda x: abs(x.d - d))
             labels[d] = Label(
                 d=d,
                 line=recs[d - 1]["line"],
@@ -699,10 +770,14 @@ def queue_pass(
                 speaker=speaker,
                 source="queue",
                 confidence=0.5,
-                evidence_line=evidence.line,
-                note="ABAB alternation",
+                evidence_line=min((lab.line for lab in direct.values()), default=0),
+                note="ABAB in display",
             )
+            recent.append(speaker)
             filled += 1
+        for lab in direct.values():
+            if lab.speaker not in recent[-2:]:
+                recent.append(lab.speaker)
     return filled
 
 
@@ -763,14 +838,20 @@ def scene_ranges(lines: list[str], recs: list[dict], max_turns: int = 40) -> lis
     ]
 
 
-def build(volume: int, name_source: str = "registry", max_narration: int = 2) -> Graph:
+def build(
+    volume: int,
+    name_source: str = "registry",
+    *,
+    allow_new_pair: bool = False,
+    max_display: int = 40,
+) -> Graph:
     lines = read_novel(volume)
     table = load_aliases(volume, name_source)
     recs = quote_occurrences(lines)
     units = prose_units(lines)
     prose = attribute_prose(units, table)
-    cues = quote_cues(recs, lines, table, prose)
-    runs = build_runs(recs, lines, max_narration=max_narration)
+    displays = split_displays(lines, recs)
+    cues = quote_cues(recs, lines, table, prose, displays)
 
     labels: dict[int, Label] = {}
     cue_stats: Counter = Counter()
@@ -782,7 +863,7 @@ def build(volume: int, name_source: str = "registry", max_narration: int = 2) ->
             cue_stats[c["source"]] += 1
         if not usable:
             continue
-        # strongest cue wins; ties go to the earliest line (closest context)
+        # strongest cue wins; ties go to the cue on the closest line
         best = max(usable, key=lambda c: (c["conf"], -abs(c["line"] - rec["line"])))
         labels[d] = Label(
             d=d,
@@ -795,7 +876,10 @@ def build(volume: int, name_source: str = "registry", max_narration: int = 2) ->
             note=best.get("surface", ""),
         )
 
-    queue_pass(recs, labels, runs, table)
+    queue_pass(
+        recs, labels, [d for d in displays if d["d_end"] - d["d_start"] + 1 <= max_display],
+        table, allow_new_pair=allow_new_pair,
+    )
 
     scenes = scene_ranges(lines, recs)
     scene_rows: list[dict] = []
