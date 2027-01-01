@@ -514,19 +514,25 @@ def _leading_name(
     if not head:
         return None
     clauses = re.split(r"[，,、；;：:。！？!?…]", head)
+    # A paragraph that names its subject and then *mentions* the other party
+    # ("罗伦斯从马车上走下…，正好看见叶勒…") does not attribute the quote: the
+    # turn belongs to whoever was just spoken to.  Require clause #0 to be the
+    # speaker's own action/speech, with no preposition introducing an object.
+    first = clauses[0]
+    if re.search(r"(?:看见|听到|发现|知道|觉得|认为|心想|猜测|推测)", first):
+        return None
     if bound_first_clause:
-        cand = resolve_speaker_chunk(clauses[0], table)
-        if cand:
+        cand = resolve_speaker_chunk(first, table)
+        if cand and not re.search(r"(?:朝|向|对|把|和|与|跟)", first):
             return cand
         return None
     # subject inside the first clause, before a speech verb
-    first_clause = clauses[0]
-    if SPEECH_TAIL_VERB.search(first_clause):
-        cand = resolve_speaker_chunk(first_clause, table)
+    if SPEECH_TAIL_VERB.search(first):
+        cand = resolve_speaker_chunk(first, table)
         if cand:
             return cand
-    cand = resolve_speaker_chunk(first_clause, table)
-    if cand:
+    cand = resolve_speaker_chunk(first, table)
+    if cand and not re.search(r"(?:朝|向|对|把|和|与|跟)", first):
         return cand
     # "女孩的回答让罗伦斯感到意外" / "女孩的声音..."
     m = re.match(
@@ -625,20 +631,19 @@ def quote_cues(
                     cues.append({"char": cand[0], "source": "left", "conf": cand[2] * 0.9,
                                  "line": ln, "surface": cand[1]})
 
-        # ── prev: the quote continues the previous paragraph.  Trust only a
-        #    *speech-verb* sentence, and only when its subject matches
-        #    "…开口说：".  Action paragraphs that merely name someone
-        #    ("罗伦斯朝…的农夫打招呼") hand the turn to the other party.
+        # ── prev: the quote continues a paragraph that names the speaker in
+        #    its own clause ("赫萝…开口说：").  Action paragraphs that merely
+        #    name someone ("罗伦斯朝…的农夫打招呼") hand the turn to the other
+        #    party and are already filtered by attribute_prose.
         if ln == display["line_start"]:
             prev_idx = idx - 1
             if prev_idx >= 0 and lines[prev_idx].strip() and "「" not in lines[prev_idx]:
+                weight = 1.0 if _ends_with_colon(lines[prev_idx]) else 0.70
                 for sp in prose_by_line.get(prev_idx, []):
                     if sp["kind"] != "prose_verb":
                         continue
-                    if not sp.get("colon"):
-                        continue
                     cues.append({"char": sp["char"], "source": "prev",
-                                 "conf": sp["conf"] * 0.9,
+                                 "conf": sp["conf"] * weight,
                                  "line": prev_idx + 1, "surface": sp["surface"]})
 
         # ── next: the quote is the paragraph's last block, next paragraph opens with the speaker
@@ -655,9 +660,11 @@ def quote_cues(
         ):
             nxt = lines[nxt_idx].strip()
             hit = _leading_name(nxt, table, bound_first_clause=True)
+            turn_over = False
             if hit:
                 cues.append({"char": hit[0], "source": "next", "conf": hit[2] * 0.8,
                              "line": nxt_idx + 1, "surface": hit[1]})
+                turn_over = hit[2] < 0.4
             elif ln == display["line_end"]:
                 # "赫萝说完后，缓慢地把..." — a speech verb inside clause #0
                 for sp in prose_by_line.get(nxt_idx, []):
@@ -666,6 +673,18 @@ def quote_cues(
                     cues.append({"char": sp["char"], "source": "next",
                                  "conf": sp["conf"] * 0.55,
                                  "line": nxt_idx + 1, "surface": sp["surface"]})
+                    turn_over = True
+            nxt2_idx = nxt_idx + 1
+            if (
+                turn_over
+                and nxt2_idx < len(lines)
+                and lines[nxt2_idx].strip()
+                and "「" not in lines[nxt2_idx]
+            ):
+                hit2 = _leading_name(lines[nxt2_idx].strip(), table, bound_first_clause=True)
+                if hit2:
+                    cues.append({"char": hit2[0], "source": "next2", "conf": hit2[2] * 0.6,
+                                 "line": nxt2_idx + 1, "surface": hit2[1]})
 
         out[d] = {"cues": cues, "display_index": display["display_index"],
                   "position_in_display": d - display["d_start"]}
@@ -680,6 +699,10 @@ def has_narration_after(lines: list[str], line_no: int) -> bool:
     if closer < 0:
         return False
     return bool(text[closer + 1:].strip())
+
+
+def _ends_with_colon(text: str) -> bool:
+    return text.rstrip().endswith(("：", ":"))
 
 
 # ─────────────────────────── run / queue ───────────────────────────
@@ -709,7 +732,7 @@ def queue_pass(
     displays: list[dict],
     table: AliasTable,
     *,
-    allow_new_pair: bool = False,
+    allow_new_pair: bool = True,
 ) -> int:
     """Alternate inside a *display*.
 
@@ -842,7 +865,7 @@ def build(
     volume: int,
     name_source: str = "registry",
     *,
-    allow_new_pair: bool = False,
+    allow_new_pair: bool = True,
     max_display: int = 40,
 ) -> Graph:
     lines = read_novel(volume)

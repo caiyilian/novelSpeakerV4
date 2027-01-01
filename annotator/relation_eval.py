@@ -153,11 +153,22 @@ def eval_overall(graph: R.Graph, gold: dict[int, str], baseline: dict[int, str])
 
 
 def eval_scene(graph: R.Graph, gold: dict[int, str]) -> dict:
+    """P/R of recovering the set of speaking characters per scene.
+
+    Reported twice: `all` (everything mentioned in the scene) and `core`
+    (characters with >= 2 mentions or a direct cue) — the latter is the set that
+    should be handed to an annotator as candidate constraints.
+    """
     tp = fp = fn = 0
-    exact = 0
+    ctp = cfp = cfn = 0
+    exact = core_exact = 0
     rows = []
     for scene in graph.scenes:
         pred = {p for p in scene["participants"] if p and p not in NULL_SPEAKER}
+        core = {
+            p for p, n in scene.get("mention_counts", {}).items()
+            if p in pred and n >= 2
+        }
         truth = {gold[d] for d in range(scene["d_start"], scene["d_end"] + 1)
                  if is_scored(gold.get(d, ""))}
         if not truth:
@@ -166,18 +177,29 @@ def eval_scene(graph: R.Graph, gold: dict[int, str]) -> dict:
         tp += a
         fp += b
         fn += c
+        a2, b2, c2 = _prf(core, truth)
+        ctp += a2
+        cfp += b2
+        cfn += c2
         exact += int(pred == truth)
+        core_exact += int(core == truth)
         if len(rows) < 6:
             rows.append({"scene_id": scene["scene_id"], "pred": sorted(pred),
-                         "truth": sorted(truth), "exact": pred == truth})
+                         "core": sorted(core), "truth": sorted(truth)})
     p = tp / max(1, tp + fp)
     r = tp / max(1, tp + fn)
+    cp = ctp / max(1, ctp + cfp)
+    cr = ctp / max(1, ctp + cfn)
     return {
         "scenes": len(graph.scenes),
-        "precision": round(p, 4),
-        "recall": round(r, 4),
-        "f1": round(2 * p * r / max(1e-9, p + r), 4),
-        "exact_pct": round(100 * exact / max(1, len(graph.scenes)), 2),
+        "all": {"precision": round(p, 4), "recall": round(r, 4),
+                "f1": round(2 * p * r / max(1e-9, p + r), 4),
+                "exact_pct": round(100 * exact / max(1, len(graph.scenes)), 2)},
+        "core": {"precision": round(cp, 4), "recall": round(cr, 4),
+                 "f1": round(2 * cp * cr / max(1e-9, cp + cr), 4),
+                 "exact_pct": round(100 * core_exact / max(1, len(graph.scenes)), 2)},
+        "avg_pred_size": round(tp / max(1, len(graph.scenes)) + fp / max(1, len(graph.scenes)), 2),
+        "avg_truth_size": round(tp / max(1, len(graph.scenes)) + fn / max(1, len(graph.scenes)), 2),
         "examples": rows,
     }
 
@@ -223,14 +245,17 @@ def candidate_sets(graph: R.Graph, lines: list[str], table: R.AliasTable) -> dic
         scene = scene_of.get(d)
         parts = [p for p in (scene["participants"] if scene else []) if p]
         out["scene"][d] = parts
-        # graph order: same-scene participants ranked by (in-window, weight, count)
+        # graph order: in-window first (recency), then by *local* mention count,
+        # then by relation weight.  Local counts beat global co-occurrence: the
+        # protagonist pair is globally strongest but often absent from a scene.
+        counts = (scene or {}).get("mention_counts", {})
         weighted = []
         for idx, name in enumerate(parts):
-            weight = 0.0
-            if win:
-                for other in win:
-                    weight = max(weight, graph.relations.get(other, {}).get(name, 0.0))
-            weighted.append((name, (0 if name in win else 1), -weight, idx))
+            local = counts.get(name, 0)
+            partner = 0.0
+            for other in win[:1]:
+                partner = max(partner, graph.relations.get(other, {}).get(name, 0.0))
+            weighted.append((name, (0 if name in win else 1), -local, -partner, idx))
         weighted.sort(key=lambda x: x[1:])
         out["graph"][d] = [w[0] for w in weighted]
     return out
@@ -335,10 +360,11 @@ def run(volumes: list[int], name_source: str, tag: str) -> dict:
         print(
             f"vol{v}: direct cov={direct['direct_scored_coverage_pct']}% "
             f"P={direct['direct_precision_pct']}% | graph acc={overall['graph_accuracy_pct']}% "
-            f"(base {overall['baseline_accuracy_pct']}%) | sceneF1={scene['f1']} | "
-            f"cov@3/5/8 scene={coverage['scene']['3']['pct']}/{coverage['scene']['5']['pct']}/"
-            f"{coverage['scene']['8']['pct']} window={coverage['window']['3']['pct']}/"
-            f"{coverage['window']['5']['pct']}/{coverage['window']['8']['pct']}",
+            f"(base {overall['baseline_accuracy_pct']}%) | sceneF1={scene['core']['f1']} "
+            f"| cov@3/5/8 scene={coverage['scene']['3']['pct']}/{coverage['scene']['5']['pct']}/"
+            f"{coverage['scene']['8']['pct']} graph={coverage['graph']['3']['pct']}/"
+            f"{coverage['graph']['5']['pct']}/{coverage['graph']['8']['pct']} "
+            f"err@5={coverage['on_baseline_errors']['graph']['5']['pct']}%",
             flush=True,
         )
 
