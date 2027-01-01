@@ -41,10 +41,20 @@ prompt_e2 = (
 hits = prompt_leak_check(prompt_e2, forbidden=[A_REASON])
 check("A 的理由被检出", hits == [A_REASON], f"hits={hits}")
 
-# 整行形式的 forbidden 也能检出（按 | 拆分后命中理由段）
+# 整行形式的 forbidden 也能检出：整行原样在 prompt 里 → 报整行
 line = f"D14|原标签=罗伦斯|新标签=无人称引语|A的理由={A_REASON}"
 hits2 = prompt_leak_check(prompt_e2, forbidden=[line], min_len=4)
-check("整行 forbidden 拆片段后能命中", A_REASON in hits2, f"hits={hits2}")
+check("整行 forbidden 原样命中时报整行", line in hits2, f"hits={hits2}")
+check("整行命中时不重复报碎片", len(hits2) == 1, f"hits={hits2}")
+
+# 若整行只有一半出现在 prompt 里（拆分后才能匹配），仍应检出理由段
+prompt_partial = f"D14|新标签=无人称引语|A的理由={A_REASON}"
+full_line = "D14|原标签=罗伦斯|新标签=无人称引语|A的理由=" + A_REASON
+hits2b = prompt_leak_check(prompt_partial, forbidden=[full_line], min_len=4)
+check("整行不全时拆片段仍能检出理由",
+      any(A_REASON in h for h in hits2b), f"hits={hits2b}")
+# 命中数应受控：一次泄漏不该报成十几个碎片（长片段优先 + 子串去重）
+check("碎片数量受控（<=3）", len(hits2b) <= 3, f"hits={hits2b}")
 
 # ---------------------------------------------------------------- 用例 2 --
 # 真泄漏：E3 把起点标签内联进上下文
@@ -90,19 +100,18 @@ print("\n[用例4] allowed_context 白名单生效")
 LONG_REASON = "被当作语言材料谈论的词句"
 # 这一段是原文里本来就有的句子（合法引用）
 CTX = f"L135: 所谓「生意」，{LONG_REASON}，不是当场说出的台词。"
-prompt_mixed = CTX + "\nD135|新标签=无人称引语|理由=" + LONG_REASON
-# 不传白名单 → 检出
-h1 = prompt_leak_check(prompt_mixed, forbidden=[LONG_REASON])
-check("无白名单时检出", LONG_REASON in h1, f"hits={h1}")
-# 传原文行为白名单 → 该行不算泄漏；但 D135 那行仍应算
-# （注意：两处都在 prompt 里，白名单只屏蔽 CTX 这一行）
-h2 = prompt_leak_check(prompt_mixed, forbidden=[LONG_REASON], allowed_context=[CTX])
-check("白名单屏蔽原文行后不再命中", LONG_REASON not in h2, f"hits={h2}")
 
-# 只留答案区、原文行被屏蔽 → 必须还能抓到答案区的泄漏
-prompt_answer_only = "\nD135|新标签=无人称引语|理由=" + LONG_REASON
-h3 = prompt_leak_check(prompt_answer_only, forbidden=[LONG_REASON], allowed_context=[CTX])
-check("答案区泄漏仍然被抓到", LONG_REASON in h3, f"hits={h3}")
+# (a) prompt 只含原文引用 → 不传白名单会误报；传白名单则不报
+prompt_ctx_only = CTX + "\n（以上为原文）"
+h0 = prompt_leak_check(prompt_ctx_only, forbidden=[LONG_REASON])
+check("只含原文时，无白名单会误报（说明检查在工作）", LONG_REASON in h0, f"hits={h0}")
+h2 = prompt_leak_check(prompt_ctx_only, forbidden=[LONG_REASON], allowed_context=[CTX])
+check("白名单屏蔽原文行后不报", h2 == [], f"hits={h2}")
+
+# (b) prompt 含原文行 + 答案区泄漏 → 屏蔽原文后，答案区仍应被抓到
+prompt_mixed = CTX + "\nD135|新标签=无人称引语|理由=" + LONG_REASON
+h3 = prompt_leak_check(prompt_mixed, forbidden=[LONG_REASON], allowed_context=[CTX])
+check("答案区泄漏在屏蔽原文后仍被抓到", LONG_REASON in h3, f"hits={h3}")
 
 # ---------------------------------------------------------------- 用例 5 --
 # leaks_detail 给出定位信息

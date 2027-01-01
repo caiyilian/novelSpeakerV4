@@ -47,21 +47,26 @@ LABEL_REASON_SEPARATORS = ("|", "：", ":", "→", "—", "=", "；", ";", "\t")
 
 
 def _segments(s: str, min_len: int) -> list[str]:
-    """把 forbidden 字符串按分隔符拆成片段，只保留够长的。
+    """把 forbidden 字符串按分隔符**递归**拆成片段，只保留够长的。
 
-    动机：forbidden 常常是一整行 `D14|罗伦斯→无人称引语|叙述给神态配的字幕式引号`，
-    整行几乎不可能在 prompt 里原样出现，但其中某一段（如理由）会。拆开才检得到。
-    策略是**先整行、后片段**：整行命中就只报整行（避免同一泄漏被拆成多份碎片）。
+    动机：forbidden 常常是一整行 `D14|原标签=罗伦斯|新标签=无人称引语|A的理由=叙述给神态配的字幕式引号`，
+    整行几乎不可能在 prompt 里原样出现，但其中**理由那一段**会。
+    必须递归拆：先按 `|` 拆，再对每段按 `=` 拆，才能得到 `叙述给神态配的字幕式引号`。
     """
     s = s.strip()
-    frags: list[str] = []
-    for sep in LABEL_REASON_SEPARATORS:
-        if sep in s:
-            frags = [c.strip() for c in re.split(re.escape(sep), s)]
-            break
-    out = [s] if len(s) >= min_len else []
-    out += [f for f in frags if len(f) >= min_len and f != s]
-    return out
+    frags = {s}
+    changed = True
+    while changed:
+        changed = False
+        for cur in list(frags):
+            for sep in LABEL_REASON_SEPARATORS:
+                if sep in cur:
+                    for c in re.split(re.escape(sep), cur):
+                        c = c.strip()
+                        if c and c not in frags:
+                            frags.add(c)
+                            changed = True
+    return [f for f in frags if len(f) >= min_len]
 
 
 def prompt_leak_check(
@@ -102,9 +107,14 @@ def prompt_leak_check(
     for item in forbidden:
         if not item:
             continue
-        frags = _segments(item, 1 if keep_short else min_len)
+        # 长片段优先：整行能命中的话，短片段都是它的子串，不必重复报
+        frags = sorted(_segments(item, 1 if keep_short else min_len), key=len, reverse=True)
         for frag in frags:
             if frag in seen:
+                continue
+            # 已是某个已命中长片段的子串 → 不重复报（避免一次泄漏拆成多份碎片）
+            if any(frag in h for h in hits):
+                seen.add(frag)
                 continue
             if frag in masked:
                 hits.append(frag)
