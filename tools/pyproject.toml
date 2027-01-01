@@ -1,0 +1,13 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "novellib"
+version = "0.1.0"
+description = "三环共用长文本 LLM 基础设施：调用层 + 可验证判定器"
+requires-python = ">=3.10"
+dependencies = []
+
+[tool.setuptools]
+packages = ["novellib"]
