@@ -52,6 +52,8 @@ def _segments(s: str, min_len: int) -> list[str]:
     动机：forbidden 常常是一整行 `D14|原标签=罗伦斯|新标签=无人称引语|A的理由=叙述给神态配的字幕式引号`，
     整行几乎不可能在 prompt 里原样出现，但其中**理由那一段**会。
     必须递归拆：先按 `|` 拆，再对每段按 `=` 拆，才能得到 `叙述给神态配的字幕式引号`。
+    ⚠️ 只拆一次会留下 `A的理由=xxx` 这种带前缀片段，与 prompt 里的纯理由对不上 → 漏检。
+    见 `prompt_leak_check` docstring 的「实现历史」，以及 tests 的「用例2」。
     """
     s = s.strip()
     frags = {s}
@@ -66,7 +68,14 @@ def _segments(s: str, min_len: int) -> list[str]:
                         if c and c not in frags:
                             frags.add(c)
                             changed = True
-    return [f for f in frags if len(f) >= min_len]
+    # 只保留"叶子"（不再含任何分隔符，即拆到底的纯片段）+ 整行。
+    # 中间产物（如 `A的理由=叙述给神态配的字幕式引号`、`罗伦斯|新标签`）必须丢掉：
+    # 它们带前缀，与 prompt 里出现的纯文本对不上，留着只会制造噪声和漏检。
+    leaves = [f for f in frags
+              if not any(sep in f for sep in LABEL_REASON_SEPARATORS)]
+    if len(s) >= min_len and s not in leaves:
+        leaves.insert(0, s)
+    return [f for f in leaves if len(f) >= min_len]
 
 
 def prompt_leak_check(
@@ -82,15 +91,30 @@ def prompt_leak_check(
     Args:
         prompt: 待检查的完整 prompt（system + user 拼好的最终字符串）。
         forbidden: 不该出现的字符串（被审方的标签、理由、答案）。
-            会按 `|`/`→`/`：` 等分隔符拆成片段分别检查，因为整行很少原样命中。
+            会按 `|`/`→`/`：` 等分隔符**递归**拆成片段分别检查，因为整行很少原样命中。
+            ⚠️ 不要放"选项本身"（如「甲」「乙」「无人称引语」）—— 它们本来就该
+            出现在 prompt 里，会被误报。选项区请用 `allowed_context` 声明。
+            只放答案 / 理由。
         min_len: 片段最小长度，默认 4。小于它的片段跳过，避免「甲」「乙」
             以及 2 字人名（「赫萝」）导致全量误报。设 `keep_short=True` 可关闭。
-        allowed_context: 允许出现的区域字符串（如原文引用的行）。先与 prompt
-            做差集（把这些区域替换成占位符）再检查。
+        allowed_context: 允许出现的区域字符串（如原文引用的行、选项声明区）。
+            先与 prompt 做差集（把这些区域替换成占位符）再检查，因此
+            "原文引用合法、答案区非法"能被正确区分。
         keep_short: True 时不按 min_len 过滤（仅用于调试）。
 
     Returns:
         命中的片段列表，按出现顺序去重。空列表表示干净。
+
+    ⚠️ 分隔符必须**递归**拆（`|` → `=` → `：`），直到片段稳定。
+        只拆一次会留下 `A的理由=xxx` 这种带前缀的片段，导致漏检
+        （前缀让片段与 prompt 里的纯理由文本对不上）。
+        该行为由 `tests/test_prompt_leak_check.py` 的「用例2」锁定，改动前先跑。
+
+    实现历史（真实踩过的坑）：
+        第一版 `_segments` 只按第一个命中的分隔符拆一次就 break，于是
+        forbidden 为整行 `D14|原标签=罗伦斯|新标签=无人称引语|A的理由=叙述给神态配的字幕式引号`
+        时，拆出来的是 `A的理由=叙述给神态配的字幕式引号`（带前缀），
+        与 prompt 里出现的纯理由对不上 → 漏检。改成递归拆后才正确。
     """
     if not prompt:
         return []

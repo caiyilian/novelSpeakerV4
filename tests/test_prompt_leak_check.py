@@ -128,6 +128,28 @@ print("\n[用例6] 边界")
 check("空 prompt 返回空", prompt_leak_check("", forbidden=["随便什么理由"]) == [])
 check("空 forbidden 返回空", prompt_leak_check("任何 prompt", forbidden=[]) == [])
 
+# ---------------------------------------------------------------- 用例 7 --
+# 纯函数级：_segments 必须递归拆分隔符，直到片段稳定
+# 这是「只拆一次就 break」那个坑的直接回归测试，不经过 prompt_leak_check，
+# 因为那个坑藏在拆分器里，用端到端测试不容易定位是拆分错了还是匹配错了。
+print("\n[用例7] _segments 递归拆（锁定「只拆一次」的坑）")
+from tools.novellib.prompts import _segments  # noqa: E402
+
+FULL_LINE = "D14|原标签=罗伦斯|新标签=无人称引语|A的理由=叙述给神态配的字幕式引号"
+REASON = "叙述给神态配的字幕式引号"
+segs = _segments(FULL_LINE, 4)
+check("拆分结果包含纯理由", REASON in segs, f"segs={segs}")
+check("拆分结果不含带前缀的 A的理由= 片段",
+      not any(s.startswith("A的理由=") for s in segs), f"segs={segs}")
+check("拆分结果不含带前缀的 新标签= 片段",
+      not any(s.startswith("新标签=") for s in segs), f"segs={segs}")
+check("仍保留整行（长片段优先用得上）", FULL_LINE in segs, f"segs={segs}")
+# 反向证明：若只拆一层（|），就会出现 "A的理由=叙述给神态配的字幕式引号"
+one_layer = [c.strip() for c in FULL_LINE.split("|")]
+check("对照：只拆一层的中间产物确实带前缀（说明该回归测试有意义）",
+      any(s.startswith("A理由=") or s.startswith("A的理由=") for s in one_layer),
+      f"one_layer={one_layer}")
+
 # ---------------------------------------------------------------- 汇总 --
 print(f"\n{'='*50}\n{PASSED} passed, {len(FAILED)} failed")
 if FAILED:
