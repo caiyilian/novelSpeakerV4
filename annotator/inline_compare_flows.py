@@ -65,7 +65,7 @@ def main() -> None:
             if "|" in line:
                 a, b = line.split("|", 1)
                 try:
-                    start[int(a.lstrip("D"))] = b.strip()
+                    start[int(a.lstrip("D").lstrip("0") or "0")] = b.strip()
                 except ValueError:
                     pass
         n = len(gold)
