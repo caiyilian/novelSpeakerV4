@@ -222,17 +222,30 @@ def _raw_chat(model: str, messages: list[dict], *, max_tokens: int,
             with _SEM:
                 with _OPENER.open(req, timeout=timeout) as resp:
                     raw = resp.read().decode("utf-8", "ignore")
+                    # 网关是 28 账号池轮换（sens_client.py 头注释："rotates accounts"）。
+                    # 若不同账号落到不同后端，同一个 prompt 的结果会系统性偏移 ——
+                    # 这可能是"temperature=0 仍大幅摆动"的另一个真因（不只是规则矛盾）。
+                    # 记录可归因的标识，否则离群永远只能是"疑似"。
+                    hdrs = {}
+                    for k in ("x-request-id", "x-backend", "x-account",
+                              "x-upstream", "server", "via"):
+                        v = resp.headers.get(k)
+                        if v:
+                            hdrs[k] = v[:60]
             data = json.loads(raw)
             if isinstance(data, dict) and data.get("error"):
                 raise ChatError(str(data["error"])[:300])
             content = data["choices"][0]["message"].get("content") or ""
             usage = data.get("usage") or {}
             usage["_finish_reason"] = data["choices"][0].get("finish_reason")
+            if hdrs:
+                usage["_backend"] = hdrs
             _log({"ts": round(time.time(), 3), "tag": tag, "model": model,
                   "elapsed": round(time.time() - started, 2), "attempt": attempt,
                   "prompt_tokens": usage.get("prompt_tokens"),
                   "completion_tokens": usage.get("completion_tokens"),
-                  "finish": usage["_finish_reason"], "chars": len(content)})
+                  "finish": usage["_finish_reason"], "chars": len(content),
+                  "backend": hdrs})
             return content, usage
         except urllib.error.HTTPError as exc:
             detail = exc.read().decode("utf-8", "ignore")[:300]
