@@ -62,6 +62,15 @@ def parse_c(text: str) -> dict[int, str]:
 
 def run_bc(vol: int, start: dict[int, str], model_b: str, model_c: str,
            tag: str) -> tuple[dict[int, str], int, int]:
+    """B 质疑 → C 裁定。返回 (真正被改动的标签, B 举报数, C 成立数)。
+
+    采纳闸门（三条全满足才算改动）：
+      1. C 判「成立」；
+      2. C 给的标签与**当前标注不同**——相同意味着"确认原标注无误"，不是修正；
+      3. C 的标签与 B 的举报一致——否则视为另起炉灶。
+    历史 bug：曾只判断标签非空，导致"成立 + 原标签"被记为一次修正（虚采纳），
+    详见 docs/撤回_ABC_98.5_结论_2027-01-01.md。
+    """
     text = il.render(vol, start)
     b_raw = irv.run(vol, text, model_b, irv.B_SYSTEM, irv.B_RULES,
                     f"vol{vol}-{tag}-B", 30000)
@@ -78,11 +87,21 @@ def run_bc(vol: int, start: dict[int, str], model_b: str, model_c: str,
     (WORK / "inline" / f"vol{vol}_{tag}_C.txt").write_text(c_raw, encoding="utf-8")
     c_ok = parse_c(c_raw)
     accepted = {}
+    n_confirm = n_conflict = 0
     for d, lab in c_ok.items():
         if not lab or len(lab) > 12:
             lab = b_sug.get(d, "")
-        if lab and b_sug.get(d, lab) == lab:
-            accepted[d] = lab
+        if not lab:
+            continue
+        if b_sug.get(d, lab) != lab:      # 闸门 3
+            n_conflict += 1
+            continue
+        if start.get(d, "") == lab:        # 闸门 2：相同即确认，不算改动
+            n_confirm += 1
+            continue
+        accepted[d] = lab
+    print(f"    C 成立 {len(c_ok)}：确认无误 {n_confirm}，与B冲突 {n_conflict}，"
+          f"真采纳 {len(accepted)}", flush=True)
     return accepted, len(b_sug), len(c_ok)
 
 

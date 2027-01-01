@@ -46,7 +46,8 @@ def load_jsonl(p):
     return [json.loads(l) for l in p.read_text(encoding="utf-8").splitlines() if l.strip()]
 
 
-def parse_bc(b_raw: str, c_raw: str) -> dict[int, str]:
+def parse_bc(b_raw: str, c_raw: str, start: dict[int, str] | None = None) -> dict[int, str]:
+    start = start or {}
     b_sug = {}
     for parts in parse_pipe_lines(b_raw, min_fields=2):
         if not parts[0].upper().startswith("D"):
@@ -68,7 +69,8 @@ def parse_bc(b_raw: str, c_raw: str) -> dict[int, str]:
         lab = parts[2].strip() if len(parts) > 2 else ""
         if not lab or len(lab) > 12:
             lab = b_sug.get(d, "")
-        if lab and b_sug.get(d, lab) == lab:
+        # 与当前标注相同 = 确认无误，不是修正（历史虚采纳 bug，见 docs/撤回_ABC_98.5_结论_2027-01-01.md）
+        if lab and b_sug.get(d, lab) == lab and lab != start.get(d, ""):
             accepted[d] = lab
     return accepted
 
@@ -148,7 +150,7 @@ def main() -> None:
                               f"{textA}\n\n【质疑清单】\n{b_raw}\n\n{irv.C_RULES}"}],
                             max_tokens=30000, temperature=0.0, timeout=3600,
                             tag=f"vol{vol}-{tag}-C")
-            accepted = parse_bc(b_raw, c_raw)
+            accepted = parse_bc(b_raw, c_raw, a_labels)
             (out / f"vol{vol}_{tag}_B.txt").write_text(b_raw, encoding="utf-8")
             (out / f"vol{vol}_{tag}_C.txt").write_text(c_raw, encoding="utf-8")
             print(f"  轮{k} [{model_a} T={temp}] A改{a_changed} B/C采纳{len(accepted)} "

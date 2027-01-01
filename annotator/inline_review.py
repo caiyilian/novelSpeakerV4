@@ -199,6 +199,7 @@ def main() -> None:
             except ValueError:
                 continue
         accepted = {}
+        n_confirm = n_conflict = 0
         for p in c_rows:
             try:
                 d = int(p[0][1:])
@@ -211,13 +212,20 @@ def main() -> None:
             # 若第 3 段不像标签（太长/含标点），回退到 B 阶段的建议
             if not label or len(label) > 12:
                 label = b_suggest.get(d, "")
-            # 采纳闸门：C 的新标签必须与 B 的举报一致，否则视为另起炉灶，不采纳
-            b_lab = b_suggest.get(d, "")
-            if b_lab and label and label != b_lab:
+            if not label:
                 continue
-            if label:
-                accepted[d] = label
-        print(f"\nB 质疑 {len(b_rows)} 条；C 裁定成立 {len(accepted)} 条")
+            # 闸门1：C 的新标签必须与 B 的举报一致，否则视为另起炉灶
+            b_lab = b_suggest.get(d, "")
+            if b_lab and label != b_lab:
+                n_conflict += 1
+                continue
+            # 闸门2：与当前标注相同 → 这是"确认无误"，不是修正，不得计入改动
+            if label == a_labels.get(d, ""):
+                n_confirm += 1
+                continue
+            accepted[d] = label
+        print(f"\nB 质疑 {len(b_rows)} 条；C 裁定成立 {len(accepted)} 条"
+              f"（确认无误 {n_confirm}，与B冲突 {n_conflict}）")
         final_a = dict(a_labels)
         fix = brk = 0
         for d, lab in accepted.items():
