@@ -217,6 +217,42 @@ def test_v7_single_char_verb_trap() -> None:
     check("双字「回答」正常匹配", r2.accept, r2.reason)
 
 
+def test_v4_rendered_text() -> None:
+    """V4 的比对基必须与"喂给模型的文本"一致。
+
+    历史：首轮 115 条 V4 全是假阳性 —— prompt 把「」换成《》以便高亮，
+    模型回抄的 span 带《》，而校验比对原始 full_text 就找不到。
+    """
+    full = "罗伦斯暗自嘀咕说：「原来如此。」"
+    rendered = "罗伦斯暗自嘀咕说：《原来如此。》"
+    v = evidence.Verifier(evidence.DIALOGUE_DOMAIN, ["罗伦斯"])
+
+    # span 带《》，比对基是 rendered → 应通过
+    r = v.verify("无人称引语", "环境声", "《原来如此。》", full,
+                 rendered_text=rendered, quote="原来如此")
+    check("V4 用 rendered_text 后不再假阳性", r.accept, f"{r.rule} {r.reason}")
+
+    # 不传 rendered_text，但形态归一兜底也应通过
+    r2 = v.verify("无人称引语", "环境声", "《原来如此。》", full, quote="原来如此")
+    check("V4 形态归一兜底生效", r2.accept, f"{r2.rule} {r2.reason}")
+
+    # 真编造仍必须拒绝 —— 修复不能变成放宽
+    r3 = v.verify("无人称引语", "环境声", "完全不存在的一段内容", full,
+                  rendered_text=rendered)
+    check("V4 修复后真编造仍被拒", not r3.accept, f"{r3.rule} {r3.reason}")
+
+
+def test_v4_normalize_marks() -> None:
+    check("《》归一为「」",
+          evidence._normalize_marks("《x》") == "「x」")
+    check("『』归一为「」",
+          evidence._normalize_marks("『x』") == "「x」")
+    check("[] 归一为「」",
+          evidence._normalize_marks("[x]") == "「x」")
+    check("原文「」不变",
+          evidence._normalize_marks("「x」") == "「x」")
+
+
 def test_parse_evidence_line() -> None:
     got = evidence.parse_evidence_line(["D1", "无人称引语", "环境声", "「叩」的"])
     check("四段解析", got == ("D1", "无人称引语", "环境声", "「叩」的"), str(got))
@@ -230,7 +266,8 @@ def main() -> None:
         test_parse_pipe_lines, test_evidence_v2, test_evidence_v1,
         test_evidence_v2b_caption, test_evidence_v4_fake, test_evidence_v5_enum,
         test_evidence_v6_no_support, test_evidence_accepts_legit,
-        test_bracket_domain, test_v7_empty_label_immune,
+        test_bracket_domain, test_v4_rendered_text, test_v4_normalize_marks,
+        test_v7_empty_label_immune,
         test_v7_single_char_verb_trap, test_parse_evidence_line,
     ):
         fn()

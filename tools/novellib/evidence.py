@@ -107,6 +107,24 @@ class Verdict:
     rule: str = ""
 
 
+_MARK_MAP = str.maketrans({
+    "《": "「", "》": "」",
+    "『": "「", "』": "」",
+    "“": "「", "”": "」",
+    "［": "「", "］": "」",
+    "[": "「", "]": "」",
+    "【": "「", "】": "」",
+})
+
+
+def _normalize_marks(s: str) -> str:
+    """把各种括号形态统一成「」，用于 V4 的形态归一比对。
+
+    这不是放宽判据 —— 只是承认"同一段原文可能以不同括号形态被喂给模型"。
+    """
+    return (s or "").translate(_MARK_MAP)
+
+
 class Verifier:
     """按 Domain 配置校验证据。"""
 
@@ -149,7 +167,14 @@ class Verifier:
         return m.group(0) if m else None
 
     def verify(self, label: str, evidence_type: str, span: str,
-               full_text: str, quote: str = "") -> Verdict:
+               full_text: str, quote: str = "",
+               rendered_text: str = "") -> Verdict:
+        """校验一条判定。
+
+        full_text     : 原始原文（V4 的最终依据）
+        rendered_text : **模型实际看到的文本**。若 prompt 做过任何标记替换
+                        （括号换形态、加编号、插分隔符），必须传它，否则 V4 会假阳性。
+        """
         d = self.domain
         ev = (evidence_type or "").strip()
         sp = (span or "").strip()
@@ -160,10 +185,26 @@ class Verifier:
             return Verdict(False, f"证据类型不在枚举内：{ev!r}", "V5")
 
         # V4 证据真实性
+        #
+        # 关键约定（2027-01-01 sota 实测的假阳性来源）：
+        # V4 的比对基必须与"**喂给模型的文本**"一致。
+        # 只要 prompt 对原文做过任何标记替换（把「」换成《》以便高亮、加 <D12|???> 编号、
+        # 插分隔符），模型回抄的 span 就会带上替换后的形态，而拿它比对原始 full_text
+        # 必然找不到 —— 首轮 115 条 V4 全部是这种假阳性，不是模型编造。
+        #
+        # 因此：优先用 rendered_text（模型实际看到的），其次 full_text，
+        # 最后再试一次"括号形态归一后"的比对（《》↔「」、[]↔「」）。
         if ev not in ("无直接证据", "无证据"):
             core = sp.replace("…", "").replace("...", "").strip()
-            if len(core) >= 4 and core not in full_text:
-                return Verdict(False, f"证据片段在原文中找不到：{core[:30]!r}", "V4")
+            if len(core) >= 4:
+                bases = [t for t in (rendered_text, full_text) if t]
+                if not any(core in b for b in bases):
+                    norm_core = _normalize_marks(core)
+                    if not any(norm_core in _normalize_marks(b) for b in bases):
+                        return Verdict(
+                            False,
+                            f"证据片段在原文中找不到：{core[:30]!r}"
+                            f"（已试 rendered_text/full_text/形态归一）", "V4")
 
         negative = d.is_negative(lab)
         sound = self.looks_like_sound(quote)
